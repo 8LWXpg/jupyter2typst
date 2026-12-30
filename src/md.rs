@@ -214,10 +214,6 @@ fn download_image(url: Url) -> String {
 		}
 	};
 
-	let content_type = response
-		.headers()
-		.get("content-type")
-		.map(|content_type| content_type.to_str().unwrap().to_string());
 	let img_bytes = match response.body_mut().read_to_vec() {
 		Ok(bytes) => bytes,
 		Err(e) => {
@@ -225,17 +221,15 @@ fn download_image(url: Url) -> String {
 			return url.as_str().to_string();
 		}
 	};
-	let content_type = match content_type.as_deref() {
-		Some(content_type) => match content_type {
-			"image/png" => "png",
-			"image/jpeg" => "jpg",
-			"image/gif" => "gif",
-			"image/svg+xml" => "svg",
-			c => {
-				println!("Unsupported image format: {c}");
-				return url.as_str().to_string();
-			}
-		},
+	let content_type = match response.headers().get("content-type").map(|v| v.to_str().unwrap()) {
+		Some("image/png") => "png",
+		Some("image/jpeg") => "jpg",
+		Some("image/gif") => "gif",
+		Some("image/svg+xml") => "svg",
+		Some(c) => {
+			println!("Unsupported image format: {c}");
+			return url.as_str().to_string();
+		}
 		None => {
 			// guess image format, not containing svg
 			match image::guess_format(&img_bytes) {

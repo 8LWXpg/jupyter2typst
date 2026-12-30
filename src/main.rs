@@ -5,7 +5,7 @@ mod typ;
 
 use std::env;
 use std::fs::{self, File};
-use std::io::{Read, Write};
+use std::io::Write;
 use std::path::{PathBuf, absolute};
 use std::sync::OnceLock;
 
@@ -47,9 +47,7 @@ fn main() {
 
 	let json: Value = match args.input.extension().and_then(|s| s.to_str()) {
 		Some("ipynb") => {
-			let mut file = File::open(&args.input).expect("Failed to open file");
-			let mut contents = String::new();
-			file.read_to_string(&mut contents).expect("Failed to read file");
+			let contents = fs::read_to_string(&args.input).expect("Failed to read file");
 			serde_json::from_str(&contents).expect("Failed to parse JSON")
 		}
 		_ => panic!("Invalid file extension"),
