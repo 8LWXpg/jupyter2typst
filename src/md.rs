@@ -8,7 +8,6 @@ use std::sync::{LazyLock, Mutex};
 use itertools::Itertools;
 use markdown::mdast::Node;
 use markdown::{Constructs, ParseOptions, to_mdast};
-use reqwest::blocking;
 use sha1::{Digest, Sha1};
 use url::Url;
 
@@ -202,7 +201,12 @@ pub fn sha1(s: &str) -> String {
 
 fn download_image(url: Url) -> String {
 	println!("Downloading image from {url}");
-	let response = match blocking::get(url.as_str()) {
+	let mut response = match ureq::get(url.as_str())
+		.config()
+		.http_status_as_error(false)
+		.build()
+		.call()
+	{
 		Ok(r) => r,
 		Err(e) => {
 			println!("Download image at {url} failed: {e}");
@@ -210,10 +214,19 @@ fn download_image(url: Url) -> String {
 		}
 	};
 
-	let headers = response.headers().clone();
-	let img_bytes = response.bytes().unwrap();
-	let content_type = match headers.get(reqwest::header::CONTENT_TYPE) {
-		Some(content_type) => match content_type.to_str().unwrap() {
+	let content_type = response
+		.headers()
+		.get("content-type")
+		.map(|content_type| content_type.to_str().unwrap().to_string());
+	let img_bytes = match response.body_mut().read_to_vec() {
+		Ok(bytes) => bytes,
+		Err(e) => {
+			println!("Download image at {url} failed: {e}");
+			return url.as_str().to_string();
+		}
+	};
+	let content_type = match content_type.as_deref() {
+		Some(content_type) => match content_type {
 			"image/png" => "png",
 			"image/jpeg" => "jpg",
 			"image/gif" => "gif",

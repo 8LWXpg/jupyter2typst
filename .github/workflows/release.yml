@@ -65,12 +65,12 @@ jobs:
           tool: cross
 
       - name: Run Cross
-        run: cross build --release --target ${{ matrix.target }} --features rustls
+        run: cross build --release --target ${{ matrix.target }}
         if: ${{ matrix.cross }}
 
       - name: Run Cargo
         if: ${{ !matrix.cross }}
-        run: cargo build --release --target ${{ matrix.target }} --features native-tls
+        run: cargo build --release --target ${{ matrix.target }}
 
       - name: create artifact directory
         shell: bash

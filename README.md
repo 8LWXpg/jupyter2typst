@@ -25,7 +25,7 @@ cargo binstall --git https://github.com/8LWXpg/jupyter2typst jupyter2typst
 ### Install with `cargo`
 
 ```bash
-cargo install --git 'https://github.com/8LWXpg/jupyter2typst.git' --features native-tls
+cargo install --git 'https://github.com/8LWXpg/jupyter2typst.git'
 ```
 
 After that, you can use `jupyter2typst` in your terminal.
