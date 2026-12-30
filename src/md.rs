@@ -318,14 +318,21 @@ pub fn html_to_typst(html: &str) -> String {
 mod tests {
 	use super::*;
 
-	#[test]
-	fn test_heading_math() {
-		let md = "## heading $math$";
-		assert_eq!(md_to_typst(md, HashMap::new()), "== heading $m a t h$\n\n")
+	static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+	/// Convert Markdown while serializing tests that share global state.
+	fn convert(md: &str) -> String {
+		let _guard = TEST_LOCK.lock().unwrap();
+		md_to_typst(md, HashMap::new())
 	}
 
 	#[test]
-	fn test_mdast() {
+	fn heading_math() {
+		assert_eq!(convert("## heading $math$"), "== heading $m a t h$\n\n")
+	}
+
+	#[test]
+	fn mdast() {
 		let md = "$$\n\\LaTeX\n$$\n$\\KaTeX$";
 		println!(
 			"{:#?}",
@@ -344,37 +351,232 @@ mod tests {
 		);
 	}
 
+	/// Ensure all heading depths convert, including escaped h7.
 	#[test]
-	fn test_nested_indent() {
+	fn headings() {
+		let md = "\
+# h1
+## h2
+### h3
+#### h4
+##### h5
+###### h6
+####### h7
+";
 		assert_eq!(
-			md_to_typst("- outer\n  - inner", HashMap::new()),
-			"- outer\n  - inner\n"
+			convert(md),
+			r#"= h1
+
+== h2
+
+=== h3
+
+==== h4
+
+===== h5
+
+====== h6
+
+\#\#\#\#\#\#\# h7
+"#
 		);
+	}
+
+	/// Ensure inline formatting and nested emphasis convert correctly.
+	#[test]
+	fn inline_formatting() {
+		let md = "\
+**bold**
+*italic*
+***bold italic***
+~~strike through~~
+- ~~***Recursive***~~
+- ***~~Recursive reversed~~***
+";
 		assert_eq!(
-			md_to_typst("> - quoted\n>   - nested", HashMap::new()),
-			"#block-quote[\n  - quoted\n    - nested\n]\n"
-		);
-		assert_eq!(
-			md_to_typst("- > quoted", HashMap::new()),
-			"- #block-quote[\n    quoted\n  ]\n"
-		);
-		assert_eq!(
-			md_to_typst("- ```\n  code\n  ```", HashMap::new()),
-			"- ```\n  code\n  ```\n"
+			convert(md),
+			"\
+*bold*
+#emph[italic]
+#emph[*bold italic*]
+#strike[strike through]
+- #strike[#emph[*Recursive*]]
+- #emph[*#strike[Recursive reversed]*]
+"
 		);
 	}
 
 	#[test]
-	fn test_table() {
-		let table = "| Syntax test | Description | Test | XXX | XXX |
+	fn nested_indent() {
+		assert_eq!(convert("- outer\n  - inner"), "- outer\n  - inner\n");
+		assert_eq!(
+			convert("> - quoted\n>   - nested"),
+			"#block-quote[\n  - quoted\n    - nested\n]\n"
+		);
+		assert_eq!(convert("- > quoted"), "- #block-quote[\n    quoted\n  ]\n");
+		assert_eq!(convert("- ```\n  code\n  ```"), "- ```\n  code\n  ```\n");
+	}
+
+	/// Ensure deeply nested lists convert with stable indentation.
+	#[test]
+	fn nested_lists() {
+		let md = "\
+- list1
+  - list2
+    - list3
+      - list4
+        - list5
+          - list6
+            - list7
+";
+		assert_eq!(
+			convert(md),
+			"\
+- list1
+  - list2
+    - list3
+      - list4
+        - list5
+          - list6
+            - list7
+"
+		);
+	}
+
+	/// Ensure deeply nested quotes convert with stable indentation.
+	#[test]
+	fn nested_quotes() {
+		let md = "\
+> aa
+> aa
+> > bb
+> > bb
+> > > cc
+> > > cc
+> > bb
+> > bb
+> aa
+> aa
+";
+		assert_eq!(
+			convert(md),
+			"\
+#block-quote[
+  aa
+  aa
+  #block-quote[
+    bb
+    bb
+    #block-quote[
+      cc
+      cc
+      bb
+      bb
+      aa
+      aa
+    ]
+  ]
+]
+"
+		);
+	}
+
+	/// Ensure ordered and loose list variants convert correctly.
+	#[test]
+	fn list_variants() {
+		let md = "\
+1. Item
+2. Item
+3. Item
+4. Item
+
+5. c
+6. c
+";
+		assert_eq!(
+			convert(md),
+			"\
++ Item
+
++ Item
+
++ Item
+
++ Item
+
++ c
+
++ c
+
+"
+		);
+	}
+
+	/// Ensure thematic breaks convert to Typst lines.
+	#[test]
+	fn thematic_breaks() {
+		assert_eq!(convert("---\n***\n"), "#line(length: 100%)\n#line(length: 100%)\n");
+	}
+
+	/// Ensure fenced code blocks preserve language and whitespace.
+	#[test]
+	fn code_blocks() {
+		let md = "\
+~~~
+code
+~~~
+
+```
+int method() {
+\treturn 2137;
+}
+```
+";
+		assert_eq!(
+			convert(md),
+			"\
+```
+code
+```
+```
+int method() {
+\treturn 2137;
+}
+```
+"
+		);
+	}
+
+	/// Ensure footnote definitions and unresolved references convert correctly.
+	#[test]
+	fn footnotes() {
+		let md = "\
+Here is a simple footnote[^1]. With some additional text after it[^2].
+
+[^1]: https://www.example.com
+
+[^2]: ./out.typ no
+";
+		assert_eq!(
+			convert(md),
+			r#"Here is a simple footnote#link("https://www.example.com")[^1]. With some additional text after it#link("./out.typ no")[^2].
+"#
+		);
+		assert_eq!(convert("missing[^nope]"), "missing[^nope]\n");
+	}
+
+	#[test]
+	fn table() {
+		let table = "\
+| Syntax test | Description | Test | XXX | XXX |
 | ----------- | ----------- | ---- | --- | --- |
 | Header      | Title       | AAAA | XXX | XXX |
 | Header      | Title       | AAAA | XXX | XXX |
 | Paragraph   | Text        | BBBB | XXX | XXX |";
-		// println!("{}", md_to_typst(vec![table], HashMap::new()));
 		assert_eq!(
-			md_to_typst(table, HashMap::new()),
-			"#table(
+			convert(table),
+			"\
+#table(
   columns: 5,
   align: (auto, auto, auto, auto, auto),
   table.header(
@@ -386,7 +588,6 @@ mod tests {
 )
 
 "
-			.to_string(),
 		)
 	}
 }
