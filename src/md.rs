@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::File;
@@ -6,7 +5,7 @@ use std::io::Write;
 use std::sync::{LazyLock, Mutex};
 
 use itertools::Itertools;
-use markdown::mdast::Node;
+use markdown::mdast::{AlignKind, Node};
 use markdown::{Constructs, ParseOptions, to_mdast};
 use sha1::{Digest, Sha1};
 use url::Url;
@@ -17,12 +16,6 @@ static FOOTNOTE_DEFINITIONS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock
 /// <name in attachments, file path>
 static ATTACHMENTS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-/// Convert Markdown to Typst.
-///
-/// # Arguments
-///
-/// - `md` (`&str`) - Markdown string
-/// - `attachments` (`HashMap<String, String>`) - Peprocessed attachments with <name, file_path>
 pub fn md_to_typst(md: &str, attachments: HashMap<String, String>) -> String {
 	let tree = to_mdast(
 		md,
@@ -47,30 +40,130 @@ pub fn md_to_typst(md: &str, attachments: HashMap<String, String>) -> String {
 		let mut w_a = ATTACHMENTS.lock().unwrap();
 		*w_a = attachments;
 	}
-	ast_parse(&tree).to_string()
+	ast_parse(&tree, 0).join("\n") + "\n"
 }
 
-macro_rules! parse_children {
-	($node:expr) => {
-		$node.children.iter().map(ast_parse).join("")
-	};
+const INDENT: &str = "  ";
+
+fn indent(level: usize) -> String {
+	INDENT.repeat(level)
 }
 
-fn ast_parse(node: &Node) -> Cow<'_, str> {
+/// Split text into lines and indent every non-empty line.
+fn indented_lines(text: &str, level: usize) -> Vec<String> {
+	let pad = indent(level);
+	text.split('\n')
+		.map(|line| {
+			if line.is_empty() {
+				String::new()
+			} else {
+				format!("{pad}{line}")
+			}
+		})
+		.collect()
+}
+
+/// Render a sequence of inline AST nodes.
+fn inline_children(children: &[Node]) -> String {
+	children.iter().map(inline_parse).join("")
+}
+
+/// Render a block AST node into indented output lines.
+fn ast_parse(node: &Node, level: usize) -> Vec<String> {
+	let pad = indent(level);
 	match node {
-		Node::Blockquote(node) => format!(
-			"#block-quote[\n  {}\n]\n",
-			node.children
+		Node::Blockquote(node) => {
+			let mut lines = vec![format!("{pad}#block-quote[")];
+			for child in &node.children {
+				lines.extend(ast_parse(child, level + 1));
+			}
+			lines.push(format!("{pad}]"));
+			lines
+		}
+		Node::Code(node) => {
+			let mut lines = vec![format!("{pad}```{}", node.lang.as_deref().unwrap_or_default())];
+			lines.extend(indented_lines(&node.value, level));
+			lines.push(format!("{pad}```"));
+			lines
+		}
+		Node::FootnoteDefinition(_) => Vec::new(),
+		Node::Heading(node) => {
+			let mut lines = indented_lines(
+				&format!(
+					"{} {}",
+					"=".repeat(node.depth as usize),
+					inline_children(&node.children)
+				),
+				level,
+			);
+			lines.push(String::new());
+			lines
+		}
+		Node::Html(node) => indented_lines(&html_to_typst(&node.value), level),
+		Node::List(node) => {
+			let marker = if node.ordered { '+' } else { '-' };
+			let child_pad = indent(level + 1);
+			let mut lines = Vec::new();
+			for child in &node.children {
+				let mut item = ast_parse(child, level + 1).into_iter();
+				let first = item.next().unwrap_or_default();
+				let first = first.strip_prefix(&child_pad).unwrap_or(&first);
+				let sep = if first.is_empty() { "" } else { " " };
+				lines.push(format!("{pad}{marker}{sep}{first}"));
+				lines.extend(item);
+				if node.spread {
+					lines.push(String::new());
+				}
+			}
+			lines
+		}
+		Node::ListItem(node) => node.children.iter().flat_map(|child| ast_parse(child, level)).collect(),
+		Node::Math(node) => vec![format!(
+			"{pad}$ {} $",
+			katex::latex_to_typst((&node.value).into()).unwrap()
+		)],
+		Node::Paragraph(node) => indented_lines(&inline_children(&node.children), level),
+		Node::Root(node) => node.children.iter().flat_map(|child| ast_parse(child, level)).collect(),
+		Node::Table(node) => {
+			let inner = indent(level + 1);
+			let align = node
+				.align
 				.iter()
-				.map(|child| ast_parse(child).trim_end_matches('\n').replace('\n', "\n  "))
-				.join("\n  ")
-		)
-		.into(),
+				.map(|a| match a {
+					AlignKind::Left => "left",
+					AlignKind::Right => "right",
+					AlignKind::Center => "center",
+					AlignKind::None => "auto",
+				})
+				.join(", ");
+			let mut lines = vec![
+				format!("{pad}#table("),
+				format!("{inner}columns: {},", node.align.len()),
+				format!("{inner}align: ({align}),"),
+				format!("{inner}table.header("),
+			];
+			let mut rows = node.children.iter();
+			if let Some(header) = rows.next() {
+				lines.extend(ast_parse(header, level + 2));
+			}
+			lines.push(format!("{inner}),"));
+			lines.extend(rows.flat_map(|row| ast_parse(row, level + 1)));
+			lines.push(format!("{pad})"));
+			lines.push(String::new());
+			lines
+		}
+		Node::TableRow(node) => vec![format!("{pad}{},", node.children.iter().map(inline_parse).join(", "))],
+		Node::ThematicBreak(_) => vec![format!("{pad}#line(length: 100%)")],
+		_ => unreachable!(),
+	}
+}
+
+/// Render an inline AST node as a single string.
+fn inline_parse(node: &Node) -> String {
+	match node {
 		Node::Break(_) => "\n".into(),
-		Node::Code(node) => format!("```{}\n{}\n```\n", node.lang.as_deref().unwrap_or_default(), node.value).into(),
-		Node::Delete(node) => format!("#strike[{}]", parse_children!(node)).into(),
-		Node::Emphasis(node) => format!("#emph[{}]", parse_children!(node)).into(),
-		Node::FootnoteDefinition(_) => "".into(),
+		Node::Delete(node) => format!("#strike[{}]", inline_children(&node.children)),
+		Node::Emphasis(node) => format!("#emph[{}]", inline_children(&node.children)),
 		Node::FootnoteReference(node) => {
 			let id = &node.identifier;
 			if let Some(link) = FOOTNOTE_DEFINITIONS.lock().unwrap().get(id) {
@@ -78,87 +171,41 @@ fn ast_parse(node: &Node) -> Cow<'_, str> {
 			} else {
 				format!("[^{id}]")
 			}
-			.into()
 		}
-		Node::Heading(node) => format!("{} {}\n\n", "=".repeat(node.depth as usize), parse_children!(node)).into(),
-		Node::Html(node) => html_to_typst(&node.value).into(),
+		Node::Html(node) => html_to_typst(&node.value),
 		Node::Image(node) => match Url::parse(&node.url) {
 			Ok(url) => match url.scheme() {
-				"http" | "https" => format!("#image(\"{}\")", download_image(url)).into(),
+				"http" | "https" => format!("#image(\"{}\")", download_image(url)),
 				_ => {
 					let name = node.url.strip_prefix("attachment:").unwrap();
 					let a = ATTACHMENTS.lock().unwrap();
-					if let Some(file_path) = a.get(name) {
-						format!("#image(\"{file_path}\")").into()
+					if let Some(path) = a.get(name) {
+						format!("#image(\"{path}\")")
 					} else {
-						"".into()
+						String::new()
 					}
 				}
 			},
 			Err(_) => {
 				let name = node.url.strip_prefix("attachment:").unwrap();
-				if let Some(file_path) = ATTACHMENTS.lock().unwrap().get(name) {
-					format!("#image(\"{file_path}\")").into()
+				if let Some(path) = ATTACHMENTS.lock().unwrap().get(name) {
+					format!("#image(\"{path}\")")
 				} else {
-					"".into()
+					String::new()
 				}
 			}
 		},
-		Node::InlineCode(node) => format!("`{}`", node.value).into(),
-		Node::InlineMath(node) => format!("${}$", katex::latex_to_typst((&node.value).into()).unwrap()).into(),
-		Node::Link(node) => format!("#link(\"{}\")[{}]", node.url, parse_children!(node)).into(),
-		Node::List(node) => format!(
-			"{}\n",
-			node.children
-				.iter()
-				.map(|child| {
-					let mut ret = format!(
-						"{} {}\n",
-						if node.ordered { '+' } else { '-' },
-						ast_parse(child).trim_end_matches('\n').replace('\n', "\n  ")
-					);
-					if node.spread {
-						ret.push('\n');
-					}
-					ret
-				})
-				.join("")
-		)
-		.into(),
-		Node::ListItem(node) => parse_children!(node).into(),
-		Node::Math(node) => format!("$ {} $\n", katex::latex_to_typst((&node.value).into()).unwrap()).into(),
-		Node::Paragraph(node) => format!("{}\n", parse_children!(node)).into(),
-		Node::Root(node) => parse_children!(node).into(),
-		Node::Strong(node) => format!("*{}*", parse_children!(node)).into(),
-		Node::Table(node) => format!(
-			"#table(\n  columns: {},\n  align: ({}),\n  table.header(\n    {}  ),\n{})\n\n",
-			node.align.len(),
-			node.align
-				.iter()
-				.map(|a| {
-					match a {
-						markdown::mdast::AlignKind::Left => "left",
-						markdown::mdast::AlignKind::Center => "center",
-						markdown::mdast::AlignKind::Right => "right",
-						markdown::mdast::AlignKind::None => "auto",
-					}
-				})
-				.collect::<Vec<_>>()
-				.join(", "),
-			ast_parse(&node.children[0]),
-			node.children.iter().skip(1).map(|child| ast_parse(child)).join("")
-		)
-		.into(),
-		Node::TableCell(node) => format!("[{}]", parse_children!(node)).into(),
-		Node::TableRow(node) => {
-			format!("  {},\n", node.children.iter().map(|child| ast_parse(child)).join(", ")).into()
-		}
-		Node::Text(node) => typ::escape_content(&node.value).into(),
-		Node::ThematicBreak(_) => "#line(length: 100%)\n".into(),
+		Node::InlineCode(node) => format!("`{}`", node.value),
+		Node::InlineMath(node) => format!("${}$", katex::latex_to_typst((&node.value).into()).unwrap()),
+		Node::Link(node) => format!("#link(\"{}\")[{}]", node.url, inline_children(&node.children)),
+		Node::Strong(node) => format!("*{}*", inline_children(&node.children)),
+		Node::TableCell(node) => format!("[{}]", inline_children(&node.children)),
+		Node::Text(node) => typ::escape_content(&node.value),
 		_ => unreachable!(),
 	}
 }
 
+/// Collect all footnote definitions in an AST subtree.
 fn footnote_grep(node: &Node) -> HashMap<String, String> {
 	let mut definitions: HashMap<String, String> = HashMap::new();
 	match node {
@@ -181,6 +228,7 @@ fn footnote_grep(node: &Node) -> HashMap<String, String> {
 	definitions
 }
 
+/// Extract plain text from a footnote definition node.
 fn footnote_def_parse(node: &Node) -> String {
 	match node {
 		Node::Paragraph(node) => node.children.iter().map(footnote_def_parse).join(""),
@@ -199,6 +247,7 @@ pub fn sha1(s: &str) -> String {
 	})
 }
 
+/// Download an image into the image directory and return its Typst path or URL.
 fn download_image(url: Url) -> String {
 	println!("Downloading image from {url}");
 	let mut response = match ureq::get(url.as_str())
@@ -261,7 +310,7 @@ fn download_image(url: Url) -> String {
 }
 
 pub fn html_to_typst(html: &str) -> String {
-	// TODO html to typst
+	// TODO
 	typ::escape_content(html)
 }
 
@@ -296,6 +345,26 @@ mod tests {
 	}
 
 	#[test]
+	fn test_nested_indent() {
+		assert_eq!(
+			md_to_typst("- outer\n  - inner", HashMap::new()),
+			"- outer\n  - inner\n"
+		);
+		assert_eq!(
+			md_to_typst("> - quoted\n>   - nested", HashMap::new()),
+			"#block-quote[\n  - quoted\n    - nested\n]\n"
+		);
+		assert_eq!(
+			md_to_typst("- > quoted", HashMap::new()),
+			"- #block-quote[\n    quoted\n  ]\n"
+		);
+		assert_eq!(
+			md_to_typst("- ```\n  code\n  ```", HashMap::new()),
+			"- ```\n  code\n  ```\n"
+		);
+	}
+
+	#[test]
 	fn test_table() {
 		let table = "| Syntax test | Description | Test | XXX | XXX |
 | ----------- | ----------- | ---- | --- | --- |
@@ -309,7 +378,7 @@ mod tests {
   columns: 5,
   align: (auto, auto, auto, auto, auto),
   table.header(
-      [Syntax test], [Description], [Test], [XXX], [XXX],
+    [Syntax test], [Description], [Test], [XXX], [XXX],
   ),
   [Header], [Title], [AAAA], [XXX], [XXX],
   [Header], [Title], [AAAA], [XXX], [XXX],
