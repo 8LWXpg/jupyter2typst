@@ -1,15 +1,14 @@
-use crate::IMG_PATH;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
+use std::collections::HashMap;
+use std::fs::{self, File};
+use std::io::Write;
+use std::sync::OnceLock;
+
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
 use itertools::Itertools;
 use serde_json::Value;
-use std::sync::OnceLock;
-use std::{
-	collections::HashMap,
-	fs::{self, File},
-	io::Write,
-};
 
-use crate::{katex, md, typ};
+use crate::{IMG_PATH, katex, md, typ};
 
 static LANG: OnceLock<String> = OnceLock::new();
 static TEMPLATE: &str = "#import \"template.typ\": *\n#show: template\n\n";
@@ -27,10 +26,13 @@ pub fn ipynb_parse(json: Value) -> String {
 			for (name, value) in item {
 				let extension = name.split('.').next_back().unwrap();
 				let content = value[format!("image/{extension}")].as_str().unwrap();
-				let file_path = format!("{}/{}.{}", IMG_PATH.get().unwrap(), md::sha1(content), extension);
+				let file_path = IMG_PATH
+					.get()
+					.unwrap()
+					.join(format!("{}.{}", md::sha1(content), extension));
 				let mut file = File::create(&file_path).unwrap();
 				file.write_all(&STANDARD.decode(content).unwrap()).unwrap();
-				attachments.insert(name.clone(), file_path);
+				attachments.insert(name.clone(), typ::path(&file_path));
 			}
 		};
 
@@ -100,17 +102,17 @@ fn code_output_parse(outputs: &Value) -> String {
 					if let Some(img) = data["image/svg+xml"].as_array() {
 						fs::create_dir_all(img_path).unwrap();
 						let content = img.iter().map(|v| v.as_str().unwrap()).join("");
-						let file_path = format!("{}/{}.svg", img_path, md::sha1(&content));
+						let file_path = img_path.join(format!("{}.svg", md::sha1(&content)));
 						let mut file = File::create(&file_path).unwrap();
 						file.write_all(content.as_bytes()).unwrap();
-						format!("#image(\"./{file_path}\")\n")
+						format!("#image(\"./{}\")\n", typ::path(&file_path))
 					} else if let Some(img) = data["image/png"].as_str() {
 						// base 64 image data
 						fs::create_dir_all(img_path).unwrap();
-						let file_path = format!("{}/{}.png", img_path, md::sha1(img));
+						let file_path = img_path.join(format!("{}.png", md::sha1(img)));
 						let mut file = File::create(&file_path).unwrap();
 						file.write_all(&STANDARD.decode(img).unwrap()).unwrap();
-						format!("#image(\"./{file_path}\")\n")
+						format!("#image(\"./{}\")\n", typ::path(&file_path))
 					} else if let Some(text) = data["text/plain"].as_array() {
 						format!(
 							"#result-block(\"{}\")\n",

@@ -1,15 +1,18 @@
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::fs::File;
+use std::io::Write;
+use std::sync::{LazyLock, Mutex};
+
 use itertools::Itertools;
-use markdown::{Constructs, ParseOptions, mdast::Node, to_mdast};
+use markdown::mdast::Node;
+use markdown::{Constructs, ParseOptions, to_mdast};
 use reqwest::blocking;
 use sha1::{Digest, Sha1};
-use std::borrow::Cow;
-use std::fmt::Write as _;
-use std::sync::{LazyLock, Mutex};
-use std::{collections::HashMap, fs::File, io::Write};
 use url::Url;
 
-use crate::IMG_PATH;
-use crate::{katex, typ};
+use crate::{IMG_PATH, katex, typ};
 
 static FOOTNOTE_DEFINITIONS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 /// <name in attachments, file path>
@@ -240,11 +243,14 @@ fn download_image(url: Url) -> String {
 		}
 	};
 
-	let path = format!("{}/{}.{}", IMG_PATH.get().unwrap(), sha1(url.as_str()), content_type,);
+	let path = IMG_PATH
+		.get()
+		.unwrap()
+		.join(format!("{}.{content_type}", sha1(url.as_str())));
 	let mut file = File::create(&path).unwrap();
 	file.write_all(&img_bytes).unwrap();
-	println!("Downloaded image to {path}");
-	path
+	println!("Downloaded image to {}", path.display());
+	typ::path(&path)
 }
 
 pub fn html_to_typst(html: &str) -> String {

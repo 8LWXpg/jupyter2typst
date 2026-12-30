@@ -1,9 +1,4 @@
-#import "@preview/ansi-render:0.6.1": *
-// only used in inline LaTeX with \xarrow
-#import "@preview/xarrow:0.3.1": xarrow as _xarrow
-
-// workaround before set is implemented
-#let xarrow = _xarrow.with(margin: .5em)
+#import "@preview/ansi-render:0.9.2": *
 
 #let radius = 3pt
 #let inset = 8pt
@@ -53,3 +48,4 @@
   set page(height: auto)
   body
 }
+

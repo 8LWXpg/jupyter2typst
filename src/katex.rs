@@ -1,9 +1,12 @@
-use std::{borrow::Cow, iter::Peekable, str::Chars};
+use std::borrow::Cow;
+use std::iter::Peekable;
+use std::str::Chars;
+
+use itertools::Itertools;
+use regex::Regex;
 use thiserror::Error;
 
 use crate::typ;
-use itertools::Itertools;
-use regex::Regex;
 
 const BINARY_OPERATORS: &[char] = &['_', '^'];
 
@@ -305,7 +308,8 @@ pub fn latex_to_typst(latex: Cow<str>) -> Result<Cow<str>, ScannerError> {
 				"Bbbk" => "bb(k)".into(),
 				"bcancel" => single!(scanner, "cancel", "inverted: #true").into(),
 				"begin" => {
-					// Skip numbering because there's an issue for numbering equation separately in Typst
+					// Skip numbering because there's an issue for numbering equation separately in
+					// Typst
 					let param = scanner.next_param()?;
 					match param.as_str() {
 						"align" | "align*" | "aligned" | "equation" | "equation*" | "gather" | "gather*"

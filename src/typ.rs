@@ -1,3 +1,9 @@
+use std::path::Path;
+
+pub fn path(p: &Path) -> String {
+	p.to_string_lossy().replace('\\', "/")
+}
+
 pub fn escape_string(s: &str) -> String {
 	const ESCAPE: &[char] = &['\\', '"'];
 

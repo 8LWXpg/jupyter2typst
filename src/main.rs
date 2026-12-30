@@ -3,42 +3,50 @@ mod katex;
 mod md;
 mod typ;
 
+use std::env;
+use std::fs::{self, File};
+use std::io::{Read, Write};
+use std::path::{PathBuf, absolute};
+use std::sync::OnceLock;
+
+use clap::{Parser, ValueEnum};
 use serde_json::Value;
-use std::{
-	env,
-	fs::{self, File},
-	io::{Read, Write},
-	path::Path,
-	sync::OnceLock,
-};
 
-use argh::FromArgs;
-
-#[derive(FromArgs)]
-#[argh(description = "A simple tool to convert a Jupyter Notebook to Typst format")]
+#[derive(Parser)]
+#[command(about = "Convert a Jupyter Notebook to Typst document")]
 struct Args {
 	/// the input file
-	#[argh(positional)]
-	input: String,
+	input: PathBuf,
 
 	/// the output file path (without extension)
-	#[argh(option, short = 'o')]
-	output: Option<String>,
+	#[arg(short, long)]
+	output: Option<PathBuf>,
 
 	/// the output image path, defaults to "img"
-	#[argh(option, short = 'i', default = "String::from(\"img\")")]
-	img_path: String,
+	#[arg(short, long, default_value = "img")]
+	img_path: PathBuf,
+
+	/// how to handle math in markdown
+	#[arg(short, long, value_enum, default_value_t = Math::Tylax)]
+	math: Math,
 }
 
-static IMG_PATH: OnceLock<String> = OnceLock::new();
+#[derive(Clone, Debug, ValueEnum)]
+enum Math {
+	/// convert to Typst math
+	Tylax,
+	/// wrap in `#mitex()` block
+	Mitex,
+}
+
+static IMG_PATH: OnceLock<PathBuf> = OnceLock::new();
 
 fn main() {
-	let args: Args = argh::from_env();
+	let args = Args::parse();
 	IMG_PATH.set(args.img_path).unwrap();
 
-	let extension = args.input.split('.').next_back().expect("Failed to get file extension");
-	let json: Value = match extension {
-		"ipynb" => {
+	let json: Value = match args.input.extension().and_then(|s| s.to_str()) {
+		Some("ipynb") => {
 			let mut file = File::open(&args.input).expect("Failed to open file");
 			let mut contents = String::new();
 			file.read_to_string(&mut contents).expect("Failed to read file");
@@ -47,21 +55,14 @@ fn main() {
 		_ => panic!("Invalid file extension"),
 	};
 
-	let abs_path = env::current_dir()
-		.expect("Failed to get current directory")
-		.join(&args.input);
+	let abs_path = absolute(&args.input).expect("Failed to get absolute path");
 	env::set_current_dir(abs_path.parent().unwrap()).expect("Failed to set current directory");
 	fs::create_dir_all(IMG_PATH.get().unwrap()).expect("Failed to create image directory");
 	let output = body::ipynb_parse(json);
 
-	let out_file = args.output.unwrap_or_else(|| {
-		Path::new(&args.input)
-			.file_stem()
-			.unwrap()
-			.to_str()
-			.unwrap()
-			.to_string()
-	});
-	let mut file = File::create(format!("{out_file}.typ")).expect("Failed to create/open file");
+	let out_file = args
+		.output
+		.unwrap_or_else(|| PathBuf::from(args.input.file_stem().expect("Failed to get file stem")));
+	let mut file = File::create(format!("{}.typ", out_file.display())).expect("Failed to create/open file");
 	file.write_all(output.as_bytes()).expect("Failed to write file");
 }

@@ -2,7 +2,6 @@
 name = "jupyter2typst"
 version = "1.3.0"
 edition = "2024"
-rust-version = "1.88.0"
 description = "Jupyter to Typst converter with template support"
 readme = "README.md"
 repository = "https://github.com/8LWXpg/jupyter2typst"
@@ -14,22 +13,22 @@ bin-dir = "{ name }-{ target }/{ bin }{ binary-ext }"
 pkg-fmt = "zip"
 disabled-strategies = ["quick-install", "compile"]
 
-[dependencies]
-argh = "0.1.19"
-base64 = "0.23.1"
-image = { version = "0.25.10", default-features = false }
-itertools = "0.15.0"
-markdown = "1.0.0"
-regex = "1.13.1"
-reqwest = { version = "0.13.4", default-features = false, features = ["blocking"] }
-serde_json = "1.0.151"
-sha1 = "0.11.0"
-thiserror = "2.0.20"
-url = "2.5.8"
-
 [features]
 native-tls = ["reqwest/native-tls"]
 rustls = ["reqwest/rustls"]
+
+[dependencies]
+base64 = "0.23.1"
+clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+image = { version = "0.25.10", default-features = false }
+itertools = "0.15.0"
+markdown = "1.0.0"
+regex = "1.13.2"
+reqwest = { version = "0.13.5", default-features = false, features = ["blocking"] }
+serde_json = "1.0.157"
+sha1 = "0.11.0"
+thiserror = "2.0.24"
+url = "2.5.9"
 
 [profile.release]
 opt-level = "s"
