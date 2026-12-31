@@ -82,16 +82,16 @@ Context inside the environment is denoted by `{}`
 | `\`      | `space`          |
 | `\"`     | `dot.double($1)` |
 | `\$`     | `$`              |
-| `\,`     | `space.sixth`    |
-| `\:`     | `#h(2em/9)`      |
-| `\;`     | `#h(5em/18)`     |
+| `\,`     | `thin`           |
+| `\:`     | `med`            |
+| `\;`     | `thick`          |
 | `_`      | `_`              |
 | `\_`     | `\_`             |
 | `` \` `` | `grave($1)`      |
 | `<`      | `<`              |
 | `\=`     | `macron($1)`     |
 | `>`      | `>`              |
-| `\>`     | `#h(2em/9)`      |
+| `\>`     | `med`            |
 | `[`      | `[`              |
 | `]`      | `]`              |
 | `{}`     | ignored          |
@@ -114,8 +114,8 @@ Context inside the environment is denoted by `{}`
 | `\acute`            | `acute($1)`          |
 | `\AE`               | `Æ`                  |
 | `\ae`               | `æ`                  |
-| `\alef`             | `alef`               |
-| `\alefsym`          | `alef`               |
+| `\alef`             | `aleph`              |
+| `\alefsym`          | `aleph`              |
 | `\aleph`            | `aleph`              |
 | `\allowbreak`       | TODO#not sure        |
 | `\Alpha`            | `Alpha`              |
@@ -138,73 +138,73 @@ Context inside the environment is denoted by `{}`
 | `\argmin`           | `arg min`            |
 | `\arraystretch`     | TODO#begin           |
 | `\ast`              | `*`                  |
-| `\asymp`            | `≍`                  |
+| `\asymp`            | `asymp`                  |
 | `\atop`             | TODO#binary          |
 
 ## B
 
-| LaTeX                   | Typst                       |
-| ----------------------- | --------------------------- |
-| `\backepsilon`          | `in.rev.small`              |
-| `\backprime`            | `prime.rev`                 |
-| `\backsim`              | `tilde.rev`                 |
-| `\backsimeq`            | `tilde.eq.rev`              |
-| `\backslash`            | `\\`                        |
-| `\bar`                  | `macron($1)`                |
-| `\barwedge`             | `⊼`                         |
-| `\Bbb`                  | `bb($1)`                    |
-| `\bcancel`              | `cancel(inverted: #true)`   |
-| `\begin`                | see [begins](#environments) |
-| `\begingroup`           | ignored                     |
-| `Beta`                  | `Beta`                      |
-| `\beta`                 | `beta`                      |
-| `\beth`                 | `beth`                      |
-| `\between`              | `≬`                         |
-| `\bf`                   | TODO#affect following       |
-| `\big` and its variants | TODO#font                   |
-| `\bigcap`               | `sect.big`                  |
-| `\bigcirc`              | `circle.stroked.big`        |
-| `\bigcup`               | `union.big`                 |
-| `\bigdot`               | `dot.circle.big`            |
-| `\bigplus`              | `plus.circle.big`           |
-| `\bigtimes`             | `times.circle.big`          |
-| `\bigsqcup`             | `union.square.big`          |
-| `\bigstar`              | `star.stroked`              |
-| `\bigtriangledown`      | `triangle.stroked.b`        |
-| `\bigtriangleup`        | `triangle.stroked.t`        |
-| `\biguplus`             | `union.plus.big`            |
-| `\bigvee`               | `or.big`                    |
-| `\bigwedge`             | `and.big`                   |
-| `\binom`                | `binom($1, $2)`             |
-| `\blacklozenge`         | `lozenge.filled`            |
-| `\blacksquare`          | `square.filled`             |
-| `\blacktriangle`        | `triangle.filled.t`         |
-| `\blacktriangledown`    | `triangle.filled.b`         |
-| `\blacktriangleleft`    | `triangle.filled.l`         |
-| `\blacktriangleright`   | `triangle.filled.r`         |
-| `\bm`                   | `bold($1)`                  |
-| `\bmod`                 | `mod`                       |
-| `\bold`                 | `bold($1)`                  |
-| `\boldsymbol`           | `bold($1)`                  |
-| `\bot`                  | `bot`                       |
-| `\bowtie`               | `⋈`                         |
-| `\Box`                  | `square.stroked`            |
-| `\boxdot`               | `dot.square`                |
-| `\boxed`                | `#box(stroke: 0.5pt)[$$1$]` |
-| `\boxminus`             | `minus.square`              |
-| `\boxplus`              | `plus.square`               |
-| `\boxtimes`             | `times.square`              |
-| `\Bra`                  | `lr(angle.l $1 \|)`         |
-| `\bra`                  | `lr(angle.l $1 \|)`         |
-| `\Braket`               | `lr(angle.l $1 angle.r)`    |
-| `\braket`               | `lr(angle.l $1 angle.r)`    |
-| `\brace`                | TODO#binary                 |
-| `\brack`                | TODO#binary                 |
-| `\breve`                | `breve($1)`                 |
-| `\bull`                 | `circle.filled.small`       |
-| `\bullet`               | `circle.filled.small`       |
-| `\Bumpeq`               | `≎`                         |
-| `\bumpeq`               | `≏`                         |
+| LaTeX                   | Typst                        |
+| ----------------------- | ---------------------------- |
+| `\backepsilon`          | `in.rev.small`               |
+| `\backprime`            | `prime.rev`                  |
+| `\backsim`              | `tilde.rev`                  |
+| `\backsimeq`            | `tilde.eq.rev`               |
+| `\backslash`            | `\\`                         |
+| `\bar`                  | `macron($1)`                 |
+| `\barwedge`             | `⊼`                          |
+| `\Bbb`                  | `bb($1)`                     |
+| `\bcancel`              | `cancel(inverted: #true)`    |
+| `\begin`                | see [begins](#environments)  |
+| `\begingroup`           | ignored                      |
+| `Beta`                  | `Beta`                       |
+| `\beta`                 | `beta`                       |
+| `\beth`                 | `beth`                       |
+| `\between`              | `≬`                          |
+| `\bf`                   | TODO#affect following        |
+| `\big` and its variants | TODO#font                    |
+| `\bigcap`               | `inter.big`                  |
+| `\bigcirc`              | `circle.stroked.big`         |
+| `\bigcup`               | `union.big`                  |
+| `\bigdot`               | `dot.o.big`                  |
+| `\bigplus`              | `plus.o.big`                 |
+| `\bigtimes`             | `times.o.big`                |
+| `\bigsqcup`             | `union.square.big`           |
+| `\bigstar`              | `star.stroked`               |
+| `\bigtriangledown`      | `triangle.stroked.b`         |
+| `\bigtriangleup`        | `triangle.stroked.t`         |
+| `\biguplus`             | `union.plus.big`             |
+| `\bigvee`               | `or.big`                     |
+| `\bigwedge`             | `and.big`                    |
+| `\binom`                | `binom($1, $2)`              |
+| `\blacklozenge`         | `lozenge.filled`             |
+| `\blacksquare`          | `square.filled`              |
+| `\blacktriangle`        | `triangle.filled.t`          |
+| `\blacktriangledown`    | `triangle.filled.b`          |
+| `\blacktriangleleft`    | `triangle.filled.l`          |
+| `\blacktriangleright`   | `triangle.filled.r`          |
+| `\bm`                   | `bold($1)`                   |
+| `\bmod`                 | `mod`                        |
+| `\bold`                 | `bold($1)`                   |
+| `\boldsymbol`           | `bold($1)`                   |
+| `\bot`                  | `bot`                        |
+| `\bowtie`               | `bowtie.stroked`                          |
+| `\Box`                  | `square.stroked`             |
+| `\boxdot`               | `dot.square`                 |
+| `\boxed`                | `#box(stroke: 0.5pt)[$$1$]`  |
+| `\boxminus`             | `minus.square`               |
+| `\boxplus`              | `plus.square`                |
+| `\boxtimes`             | `times.square`               |
+| `\Bra`                  | `lr(chevron.l $1 \|)`        |
+| `\bra`                  | `lr(chevron.l $1 \|)`        |
+| `\Braket`               | `lr(chevron.l $1 chevron.r)` |
+| `\braket`               | `lr(chevron.l $1 chevron.r)` |
+| `\brace`                | TODO#binary                  |
+| `\brack`                | TODO#binary                  |
+| `\breve`                | `breve($1)`                  |
+| `\bull`                 | `circle.filled.small`        |
+| `\bullet`               | `circle.filled.small`        |
+| `\Bumpeq`               | `≎`                          |
+| `\bumpeq`               | `≏`                          |
 
 ## C
 
@@ -212,8 +212,8 @@ Context inside the environment is denoted by `{}`
 | ------------------- | ----------------------- |
 | `\cal`              | TODO#affect following   |
 | `\cancel`           | `cancel($1)`            |
-| `\Cap`              | `sect.double`           |
-| `\cap`              | `sect`                  |
+| `\Cap`              | `inter.double`          |
+| `\cap`              | `inter`                 |
 | `\cdot`             | `dot.op`                |
 | `\cdotp`            | `dot.op`                |
 | `\cdots`            | `dots.h.c`              |
@@ -230,10 +230,10 @@ Context inside the environment is denoted by `{}`
 | `\circeq`           | `≗`                     |
 | `\circlearrowleft`  | `arrow.ccw`             |
 | `\circlearrowright` | `arrow.cw`              |
-| `\circledast`       | `ast.circle`            |
-| `\circledcirc`      | `circle.nested`         |
-| `\circleddash`      | `dash.circle`           |
-| `\circledR`         | `®`                     |
+| `\circledast`       | `ast.op.o`              |
+| `\circledcirc`      | `compose.o`             |
+| `\circleddash`      | `dash.o`                |
+| `\circledR`         | `trademark.registered`                     |
 | `\circledS`         | `Ⓢ`                     |
 | `\clubs`            | `suit.club`             |
 | `\clubsuit`         | `suit.club`             |
@@ -306,22 +306,22 @@ Context inside the environment is denoted by `{}`
 | `\Delta`            | `Delta`                  |
 | `\delta`            | `delta`                  |
 | `\det`              | `det`                    |
-| `\digamma`          | `ϝ`                      |
+| `\digamma`          | `digamma`                      |
 | `\dfrac`            | `display(frac($1, $2))`  |
 | `\diagdown`         | `╲`                      |
 | `\diagup`           | `╱`                      |
 | `\Diamond`          | `lozenge.stroked`        |
 | `\diamond`          | `diamond.stroked.small`  |
-| `\diamonds`         | `♢`                      |
-| `\diamondsuit`      | `♢`                      |
+| `\diamonds`         | `suit.diamond.stroked`                      |
+| `\diamondsuit`      | `suit.diamond.stroked`                      |
 | `\dim`              | `dim`                    |
 | `\displaystyle`     | `display($1)`            |
 | `\div`              | `div`                    |
 | `\divideontimes`    | `times.div`              |
 | `\dot`              | `dot($1)`                |
-| `\Doteq`            | `≑`                      |
-| `\doteq`            | `≐`                      |
-| `\doteqdot`         | `≑`                      |
+| `\Doteq`            | `eq.dots`                      |
+| `\doteq`            | `eq.dot`                      |
+| `\doteqdot`         | `eq.dots`                      |
 | `\dotplus`          | `plus.dot`               |
 | `\dots`             | `dots.h.c`               |
 | `\dotsb`            | `dots.h.c`               |
@@ -330,7 +330,7 @@ Context inside the environment is denoted by `{}`
 | `\dotsm`            | `dots.h.c`               |
 | `\dotso`            | `...`                    |
 | `\doublebarwedge`   | `⩞`                      |
-| `\doublecap`        | `sect.double`            |
+| `\doublecap`        | `inter.double`           |
 | `\doublecup`        | `union.double`           |
 | `\Downarrow`        | `arrow.b.double`         |
 | `\downarrow`        | `arrow.b`                |
@@ -374,16 +374,16 @@ Context inside the environment is denoted by `{}`
 
 | LaTeX            | Typst                            |
 | ---------------- | -------------------------------- |
-| `\fallingdotseq` | `≒`                              |
+| `\fallingdotseq` | `eq.dots.down`                              |
 | `\fbox`          | `#box(stroke: 0.5pt)[$1]`        |
 | `\fcolorbox`     | `#box(stroke: $1, fill: $2)[$3]` |
 | `\Finv`          | `Ⅎ`                              |
-| `\flat`          | `♭`                              |
+| `\flat`          | `flat`                              |
 | `\footnotesize`  | TODO#affect following            |
 | `\forall`        | `forall`                         |
 | `\frac`          | `frac($1, $2)`                   |
 | `\frak`          | `frak($1)`                       |
-| `\frown`         | `⌢`                              |
+| `\frown`         | `frown`                              |
 | `\futurelet`     | TODO#scripting                   |
 
 ## G
@@ -405,13 +405,13 @@ Context inside the environment is denoted by `{}`
 | `\gggtr`     | `>>>`                |
 | `\gimel`     | `gimel`              |
 | `\global`    | TODO#scripting       |
-| `\gnapprox`  | `⪊`                  |
-| `\gneq`      | `⪈`                  |
+| `\gnapprox`  | `gt.napprox`                  |
+| `\gneq`      | `gt.neq`                  |
 | `\gneqq`     | `gt.nequiv`          |
 | `\gnsim`     | `gt.ntilde`          |
 | `\grave`     | `grave($1)`          |
 | `\gt`        | `>`                  |
-| `gtapprox`   | `⪆`                  |
+| `gtapprox`   | `gt.approx`                  |
 | `gtreqless`  | `gt.eq.lt`           |
 | `gtreqqless` | `⪌`                  |
 | `gtrless`    | `gt.lt`              |
@@ -427,11 +427,11 @@ Context inside the environment is denoted by `{}`
 | `\hArr`                       | `<=>`                           |
 | `\harr`                       | `<->`                           |
 | `\hat`                        | `hat($1)`                       |
-| `\hbar`                       | `planck.reduce`                 |
+| `\hbar`                       | `planck`                        |
 | `\hbox`                       | `$1`                            |
 | `\hdashline`                  | TODO#begin                      |
-| `\hearts`                     | `♡`                             |
-| `\heartsuit`                  | `♡`                             |
+| `\hearts`                     | `suit.heart.stroked`                             |
+| `\heartsuit`                  | `suit.heart.stroked`                             |
 | `\hline`                      | TODO#begin                      |
 | `\hom`                        | `hom`                           |
 | `\hookleftarrow`              | `arrow.l.hook`                  |
@@ -439,7 +439,7 @@ Context inside the environment is denoted by `{}`
 | `\hphantom`                   | `#box(height: 0pt, hide[$$1$])` |
 | `\href`                       | not supported in ipynb          |
 | `\hskip`                      | TODO#TeX                        |
-| `\hslash`                     | `planck.reduce`                 |
+| `\hslash`                     | `planck`                        |
 | `\hspace`                     | `#h($1)`                        |
 | `\htmlClass` and its variants | not supported in ipynb          |
 | `\huge`                       | TODO#affect following           |
@@ -475,18 +475,18 @@ Context inside the environment is denoted by `{}`
 
 ## JK
 
-| LaTeX    | Typst               |
-| -------- | ------------------- |
-| `\j`     | `dotless.j`         |
-| `\jmath` | `dotless.j`         |
-| `\Join`  | `⋈`                 |
-| `\Kappa` | `Kappa`             |
-| `\kappa` | `kappa`             |
-| `\KaTeX` | `"KaTeX"`           |
-| `\ker`   | `ker`               |
-| `\kern`  | TODO#TeX            |
-| `\Ket`   | `lr(\| $1 angle.r)` |
-| `\ket`   | `lr(\| $1 angle.r)` |
+| LaTeX    | Typst                 |
+| -------- | --------------------- |
+| `\j`     | `dotless.j`           |
+| `\jmath` | `dotless.j`           |
+| `\Join`  | `bowtie.stroked`                   |
+| `\Kappa` | `Kappa`               |
+| `\kappa` | `kappa`               |
+| `\KaTeX` | `"KaTeX"`             |
+| `\ker`   | `ker`                 |
+| `\kern`  | TODO#TeX              |
+| `\Ket`   | `lr(\| $1 chevron.r)` |
+| `\ket`   | `lr(\| $1 chevron.r)` |
 
 ## L
 
@@ -495,17 +495,17 @@ Context inside the environment is denoted by `{}`
 | `\Lambda`                 | `Lambda`              |
 | `\lambda`                 | `lambda`              |
 | `\land`                   | `and`                 |
-| `\lang`                   | `angle.l`             |
-| `\langle`                 | `angle.l`             |
+| `\lang`                   | `chevron.l`           |
+| `\langle`                 | `chevron.l`           |
 | `\Larr`                   | `arrow.l.double`      |
 | `\lArr`                   | `arrow.l.double`      |
 | `\larr`                   | `<-`                  |
 | `\large` and its variants | TODO#affect following |
 | `\LaTeX`                  | `"LaTeX"`             |
-| `\lBrace`                 | `⦃`                   |
+| `\lBrace`                 | `brace.l.stroked`                   |
 | `\lbrace`                 | `{`                   |
 | `\lbrack`                 | `[`                   |
-| `\lceil`                  | `⌈`                   |
+| `\lceil`                  | `ceil.l`                   |
 | `\ldotp`                  | `.`                   |
 | `\ldots`                  | `...`                 |
 | `\le`                     | `<=`                  |
@@ -533,10 +533,10 @@ Context inside the environment is denoted by `{}`
 | `\lessgtr`                | `lt.gt`               |
 | `\lesssim`                | `lt.tilde`            |
 | `\let`                    | TODO#scripting        |
-| `\lfloor`                 | `⌊`                   |
+| `\lfloor`                 | `floor.l`                   |
 | `\lg`                     | `lg`                  |
 | `\lgroup`                 | `⟮`                   |
-| `\lhd`                    | `lt.tri`              |
+| `\lhd`                    | `lt.closed`           |
 | `\lim`                    | `lim`                 |
 | `\liminf`                 | `liminf`              |
 | `\limits`                 | ignored               |
@@ -544,13 +544,13 @@ Context inside the environment is denoted by `{}`
 | `\ll`                     | `<<`                  |
 | `\llap`                   | TODO#overlap          |
 | `\llbracket`              | `bracket.l.double`    |
-| `\llcorner`               | `⌞`                   |
+| `\llcorner`               | `corner.l.b`                   |
 | `\Lleftarrow`             | `arrow.l.triple`      |
 | `\lll`                    | `<<<`                 |
 | `\llless`                 | `<<<`                 |
 | `\ln`                     | `ln`                  |
-| `\lnapprox`               | `⪉`                   |
-| `\lneq`                   | `⪇`                   |
+| `\lnapprox`               | `lt.napprox`                   |
+| `\lneq`                   | `lt.neq`                   |
 | `\lneqq`                  | `lt.nequiv`           |
 | `\lnot`                   | `not`                 |
 | `\lnsim`                  | `lt.ntilde`           |
@@ -571,7 +571,7 @@ Context inside the environment is denoted by `{}`
 | `\Lrarr`                  | `<=>`                 |
 | `\lrArr`                  | `<=>`                 |
 | `\lrarr`                  | `<->`                 |
-| `\lrcorner`               | `⌟`                   |
+| `\lrcorner`               | `corner.r.b`                   |
 | `\lq`                     | `quote.l.single`      |
 | `\Lsh`                    | `↰`                   |
 | `\lt`                     | `<`                   |
@@ -614,16 +614,16 @@ Context inside the environment is denoted by `{}`
 | `\mathtt`          | `mono($1)`                    |
 | `\max`             | `max`                         |
 | `\measuredangle`   | `angle.arc`                   |
-| `\medspace`        | `#h(2em/9)`                   |
-| `\mho`             | `ohm.inv`                     |
+| `\medspace`        | `med`                         |
+| `\mho`             | `Omega.inv`                   |
 | `\mid`             | `\|`                          |
 | `\middle`          | `mid($1)`                     |
 | `\minuscolon`      | `dash.colon`                  |
 | `\minuscoloncolon` | `"−::"`                       |
-| `\minuso`          | `⦵`                           |
-| `\mkren`           | TODO#TeX                      |
+| `\minuso`          | `minus.o`                   |
+| `\mkern`           | TODO#TeX                      |
 | `\mod`             | `mod`                         |
-| `\models`          | `tack.r.double`               |
+| `\models`          | `tack.rr`                     |
 | `\mp`              | `minus.plus`                  |
 | `\mskip`           | `#h($1)`                      |
 | `\Mu`              | `Mu`                          |
@@ -637,14 +637,14 @@ Context inside the environment is denoted by `{}`
 | `\N`                | `NN`                   |
 | `\nabla`            | `nabla`                |
 | `\natnums`          | `NN`                   |
-| `\natural`          | `♮`                    |
+| `\natural`          | `natural`                    |
 | `\negmedspace`      | `#h(-2em/9)`           |
 | `\ncong`            | `tilde.equiv.not`      |
 | `\ne`               | `!=`                   |
 | `\nearrow`          | `arrow.tr`             |
 | `\neg`              | `not`                  |
 | `\negthickspace`    | `#h(-5em/18)`          |
-| `\negthinmedspace`  | `#h(-1em/6)`           |
+| `\negthinspace`     | `#h(-1em/6)`           |
 | `\neq`              | `!=`                   |
 | `\newcommand`       | TODO#scripting         |
 | `\newline`          | `\`                    |
@@ -685,15 +685,15 @@ Context inside the environment is denoted by `{}`
 | `\nsucceq`          | `succ.eq.not`          |
 | `\nsupseteq`        | `supset.eq.not`        |
 | `\nsupseteqq`       | not found in Unicode   |
-| `\ntriangleleft`    | `lt.tri.not`           |
-| `\ntrianglelefteq`  | `lt.tri.eq.not`        |
-| `\ntriangleright`   | `gt.tri.not`           |
-| `\ntrianglerighteq` | `gt.tri.eq.not`        |
+| `\ntriangleleft`    | `lt.closed.not`        |
+| `\ntrianglelefteq`  | `lt.closed.eq.not`     |
+| `\ntriangleright`   | `gt.closed.not`        |
+| `\ntrianglerighteq` | `gt.closed.eq.not`     |
 | `\Nu`               | `Nu`                   |
 | `\nu`               | `nu`                   |
 | `\nVDash`           | `⊯`                    |
-| `\nVdash`           | `⊮`                    |
-| `\nvDash`           | `tack.r.double.not`    |
+| `\nVdash`           | `forces.not`                    |
+| `\nvDash`           | `tack.rr.not`          |
 | `\nvdash`           | `tack.r.not`           |
 | `\nwarrow`          | `arrow.tl`             |
 
@@ -703,7 +703,7 @@ Context inside the environment is denoted by `{}`
 | ------------------------- | ----------------------------------- |
 | `\O`                      | `Ø`                                 |
 | `\o`                      | `ø`                                 |
-| `\odot`                   | `dot.circle`                        |
+| `\odot`                   | `dot.o`                             |
 | `\OE`                     | `Œ`                                 |
 | `\oe`                     | `œ`                                 |
 | `\oiiint`                 | `integral.vol`                      |
@@ -713,14 +713,14 @@ Context inside the environment is denoted by `{}`
 | `\omega`                  | `omega`                             |
 | `\Omicron`                | `Omicron`                           |
 | `\omicron`                | `omicron`                           |
-| `\ominus`                 | `minus.circle`                      |
+| `\ominus`                 | `minus.o`                           |
 | `\operatorname`           | `#math.op("$1")`                    |
 | `\operatorname*`          | `#math.op("$1", limits: true)`      |
 | `\operatornamewithlimits` | `#math.op("$1", limits: true)`      |
-| `\oplus`                  | `plus.circle`                       |
-| `\origof`                 | `⊶`                                 |
-| `\oslash`                 | `⊘`                                 |
-| `\otimes`                 | `times.circle`                      |
+| `\oplus`                  | `plus.o`                            |
+| `\origof`                 | `original`                                 |
+| `\oslash`                 | `slash.o`                                 |
+| `\otimes`                 | `times.o`                           |
 | `\over`                   | TODO#binary                         |
 | `\overbrace`              | `overbrace($1)` `overbrace($1, $2)` |
 | `\overgroup`              | `accent($1, \u{0311})`              |
@@ -741,7 +741,7 @@ Context inside the environment is denoted by `{}`
 | ----------------- | ------------------------------------------- |
 | `\P`              | `pilcrow`                                   |
 | `\parallel`       | `parallel`                                  |
-| `\partial`        | `partial`                                      |
+| `\partial`        | `partial`                                   |
 | `\perp`           | `bot`                                       |
 | `\phantom`        | `#hide[$$1$]`                               |
 | `\phase`          | TODO#no alternative                         |
@@ -760,8 +760,8 @@ Context inside the environment is denoted by `{}`
 | `\Pr`             | `Pr`                                        |
 | `\prec`           | `prec`                                      |
 | `\precapprox`     | `prec.approx`                               |
-| `\preccurlyeq`    | `prec.eq`                                   |
-| `\preceq`         | `⪯`                                         |
+| `\preccurlyeq`    | `prec.curly.eq`                             |
+| `\preceq`         | `prec.eq`                                         |
 | `\precnapprox`    | `prec.napprox`                              |
 | `\precneqq`       | `prec.nequiv`                               |
 | `\precnsim`       | `prec.ntilde`                               |
@@ -779,30 +779,30 @@ Context inside the environment is denoted by `{}`
 
 | LaTeX                | Typst                      |
 | -------------------- | -------------------------- |
-| `\qquad`             | `#h(2em)`                  |
-| `\quad`              | `space.quad`               |
+| `\qquad`             | `wide`                     |
+| `\quad`              | `quad`                     |
 | `\R`                 | `RR`                       |
 | `\r`                 | `circle($1)`               |
 | `\raisebox`          | `#text(baseline: -$1)[$2]` |
-| `\rang`              | `angle.r`                  |
-| `\rangle`            | `angle.r`                  |
+| `\rang`              | `chevron.r`                |
+| `\rangle`            | `chevron.r`                |
 | `\Rarr`              | `=>`                       |
 | `\rArr`              | `=>`                       |
 | `\rarr`              | `->`                       |
 | `\ratio`             | `:`                        |
-| `\rBrace`            | `⦄`                        |
+| `\rBrace`            | `brace.r.stroked`                        |
 | `\rbrace`            | `}`                        |
 | `\rbrack`            | `]`                        |
-| `\rceil`             | `⌉`                        |
+| `\rceil`             | `ceil.r`                        |
 | `\Re`                | `Re`                       |
 | `\real`              | `Re`                       |
 | `\Reals`             | `RR`                       |
 | `\reals`             | `RR`                       |
 | `\renewcommand`      | TODO#scripting             |
 | `\restriction`       | `harpoon.tr`               |
-| `\rfloor`            | `⌋`                        |
-| `\rgroup`            | `turtle.r`                 |
-| `\rhd`               | `gt.tri`                   |
+| `\rfloor`            | `floor.r`                        |
+| `\rgroup`            | `shell.r`                  |
+| `\rhd`               | `gt.closed`                |
 | `\Rho`               | `Rho`                      |
 | `\rho`               | `rho`                      |
 | `\right`             | `lr(... $1)`               |
@@ -816,10 +816,10 @@ Context inside the environment is denoted by `{}`
 | `\rightrightarrows`  | `arrows.rr`                |
 | `\rightsquigarrow`   | `arrow.r.squiggly`         |
 | `\rightthreetimes`   | `times.three.r`            |
-| `\risingdotseq`      | `≓`                        |
+| `\risingdotseq`      | `eq.dots.up`                        |
 | `\rlap`              | TODO#overlap               |
 | `\rm`                | TODO#affect following      |
-| `\rmoustache`        | `⎱`                        |
+| `\rmoustache`        | `mustache.r`                        |
 | `\rparen`            | `)`                        |
 | `\rq`                | `'`                        |
 | `rrbracket`          | `bracket.r.double`         |
@@ -846,7 +846,7 @@ Context inside the environment is denoted by `{}`
 | `\set`               | `{$1}`                      |
 | `\setminus`          | `without`                   |
 | `\sf`                | TODO#affect following       |
-| `sharp`              | `♯`                         |
+| `sharp`              | `sharp`                         |
 | `\shortmid`          | TODO#no alternative         |
 | `\shortparallel`     | TODO#no alternative         |
 | `\Sigma`             | `Sigma`                     |
@@ -862,13 +862,13 @@ Context inside the environment is denoted by `{}`
 | `\small`             | TODO#affect following       |
 | `\smallint`          | `inline(integral)`          |
 | `\smallsetminus`     | `without`                   |
-| `\smallsmile`        | `⌣`                         |
+| `\smallsmile`        | `smile`                         |
 | `\sout`              | `cancel(angle: #90deg, $1)` |
 | `\space`             | `space`                     |
 | `\spades`            | `suit.spade`                |
 | `\spadesuit`         | `suit.spade`                |
 | `\sphericalangle`    | `angle.spheric`             |
-| `\sqcap`             | `sect.sq`                   |
+| `\sqcap`             | `inter.sq`                  |
 | `\sqcup`             | `union.sq`                  |
 | `\square`            | `square.stroked`            |
 | `\sqrt`              | `sqrt($1)` `root($1, $2)`   |
@@ -884,14 +884,14 @@ Context inside the environment is denoted by `{}`
 | `\Subset`            | `subset.double`             |
 | `\subset`            | `subset`                    |
 | `\subseteq`          | `subset.eq`                 |
-| `\subseteqq`         | `⫅`                         |
+| `\subseteqq`         | `subset.equiv`                         |
 | `\subsetneq`         | `subset.neq`                |
-| `\subsetneqq`        | `⫋`                         |
+| `\subsetneqq`        | `subset.nequiv`                         |
 | `\substack`          | TODO#overlap                |
 | `\succ`              | `succ`                      |
 | `\succapprox`        | `succ.approx`               |
-| `\succcurlyeq`       | `succ.eq`                   |
-| `\succeq`            | `⪰`                         |
+| `\succcurlyeq`       | `succ.curly.eq`             |
+| `\succeq`            | `succ.eq`                         |
 | `\succnapprox`       | `succ.napprox`              |
 | `\succneqq`          | `succ.nequiv`               |
 | `\succnsim`          | `succ.ntilde`               |
@@ -901,9 +901,9 @@ Context inside the environment is denoted by `{}`
 | `\Supset`            | `supset.double`             |
 | `\supset`            | `supset`                    |
 | `\supseteq`          | `supset.eq`                 |
-| `\supseteqq`         | `⫆`                         |
+| `\supseteqq`         | `supset.equiv`                         |
 | `\supsetneq`         | `supset.neq`                |
-| `\supsetneqq`        | `⫌`                         |
+| `\supsetneqq`        | `supset.nequiv`                         |
 | `\surd`              | `√`                         |
 | `\swarrow`           | `arrow.bl`                  |
 
@@ -926,7 +926,7 @@ Some command here is text mode only
 | `\textasciicircum`   | `\^`                    |
 | `\textbackslash`     | `\\`                    |
 | `\textbar`           | `\|`                    |
-| `\textbardbl`        | `‖`                     |
+| `\textbardbl`        | `bar.v.double`                     |
 | `\textbf`            | `bold(#[$1])`           |
 | `\textbraceleft`     | `{`                     |
 | `\textbraceright`    | `}`                     |
@@ -948,7 +948,7 @@ Some command here is text mode only
 | `\textquotedblright` | `#sym.quote.r.double`   |
 | `\textquoteleft`     | `#sym.quote.l.single`   |
 | `\textquoteright`    | `#sym.quote.r.single`   |
-| `\textregistered`    | `®`                     |
+| `\textregistered`    | `trademark.registered`                     |
 | `\textrm`            | `#[$1]`                 |
 | `\textsf`            | `sans(#[$1])`           |
 | `\textsterling`      | `#sym.pound`            |
@@ -965,8 +965,8 @@ Some command here is text mode only
 | `\thetasym`          | `theta.alt`             |
 | `\thickapprox`       | `bold(approx)`          |
 | `\thicksim`          | `bold(tilde)`           |
-| `\thickspace`        | `#h(5em/18)`            |
-| `\thinspace`         | `space.sixth`           |
+| `\thickspace`        | `thick`                 |
+| `\thinspace`         | `thin`                  |
 | `\tilde`             | `tilde($1)`             |
 | `\times`             | `times`                 |
 | `\tiny`              | TODO#affect following   |
@@ -975,10 +975,10 @@ Some command here is text mode only
 | `\triangle`          | `triangle.stroked.t`    |
 | `\triangledown`      | `triangle.stroked.b`    |
 | `\triangleleft`      | `triangle.stroked.l`    |
-| `\trianglelefteq`    | `lt.tri.eq`             |
+| `\trianglelefteq`    | `lt.closed.eq`          |
 | `\triangleq`         | `eq.delta`              |
 | `\triangleright`     | `triangle.stroked.r`    |
-| `\trianglerighteq`   | `gt.tri.eq`             |
+| `\trianglerighteq`   | `gt.closed.eq`          |
 | `\tt`                | TODO#affect following   |
 | `\twoheadleftarrow`  | `<<-`                   |
 | `\twoheadrightarrow` | `->>`                   |
@@ -991,7 +991,7 @@ Some command here is text mode only
 | `\Uarr`                | `arrow.t.double`                      |
 | `\uArr`                | `arrow.t.double`                      |
 | `\uarr`                | `arrow.t`                             |
-| `\ulcorner`            | `⌜`                                   |
+| `\ulcorner`            | `corner.l.t`                                   |
 | `\underbar`            | `underline($1)`                       |
 | `\underbrace`          | `underbrace($1)` `underbrace($1, $2)` |
 | `\undergroup`          | `accent($1, \u{032e})`                |
@@ -1001,8 +1001,8 @@ Some command here is text mode only
 | `\underlinesegment`    | TODO#no alternative                   |
 | `\underrightarrow`     | TODO#no alternative                   |
 | `\underset`            | TODO#overlap                          |
-| `\unlhd`               | `lt.tri.eq`                           |
-| `\unrhd`               | `gt.tri.eq`                           |
+| `\unlhd`               | `lt.closed.eq`                        |
+| `\unrhd`               | `gt.closed.eq`                        |
 | `\Uparrow`             | `arrow.t.double`                      |
 | `\uparrow`             | `arrow.t`                             |
 | `\Updownarrow`         | `arrow.t.b.double`                    |
@@ -1013,7 +1013,7 @@ Some command here is text mode only
 | `\Upsilon`             | `Upsilon`                             |
 | `\upsilon`             | `upsilon`                             |
 | `\upuparrows`          | `arrows.tt`                           |
-| `\urcorner`            | `⌝`                                   |
+| `\urcorner`            | `corner.r.t`                                   |
 | `\url`                 | not supported in ipynb                |
 | `\utilde`              | TODO#no alternative                   |
 
@@ -1043,20 +1043,20 @@ Some command here is text mode only
 | `\varSigma`         | `italic(Sigma)`                |
 | `\varsigma`         | `italic(sigma.alt)`            |
 | `\varsubsetneq`     | `subset.neq`                   |
-| `\varsubsetneqq`    | `⫋`                            |
+| `\varsubsetneqq`    | `subset.nequiv`                            |
 | `\varsupsetneq`     | `supset.neq`                   |
-| `\varsupsetneqq`    | `⫌`                            |
+| `\varsupsetneqq`    | `supset.nequiv`                            |
 | `\varTheta`         | `italic(Theta)`                |
 | `\vartheta`         | `italic(theta)`                |
 | `\vartriangle`      | `triangle.stroked.t`           |
-| `\vartriangleleft`  | `lt.tri`                       |
-| `\vartriangleright` | `gt.tri`                       |
+| `\vartriangleleft`  | `lt.closed`                    |
+| `\vartriangleright` | `gt.closed`                    |
 | `\varUpsilon`       | `italic(Upsilon)`              |
 | `\varXi`            | `italic(Xi)`                   |
 | `\vcentcolon`       | `:`                            |
 | `\vcenter`          | TODO#not sure                  |
-| `\Vdash`            | `⊩`                            |
-| `\vDash`            | `tack.r.double`                |
+| `\Vdash`            | `forces`                            |
+| `\vDash`            | `tack.rr`                      |
 | `\vdash`            | `tack.r`                       |
 | `\vdots`            | `dots.v`                       |
 | `\vec`              | `arrow($1)`                    |
@@ -1073,11 +1073,11 @@ Some command here is text mode only
 | LaTeX        | Typst       |
 | ------------ | ----------- |
 | `\wedge`     | `and`       |
-| `\weierp`    | `℘`         |
+| `\weierp`    | `pee`         |
 | `\widecheck` | `caron($1)` |
 | `\widehat`   | `hat($1)`   |
 | `\widetilde` | `tilde($1)` |
-| `\wp`        | `℘`         |
+| `\wp`        | `pee`         |
 | `\wr`        | `wreath`    |
 
 ## X

@@ -15,9 +15,9 @@ To see it work, easiest way is to upload to tmpnb.org and use there.
 #block[
 $
   $$
-  nabla times arrow(bold(B)) -space.sixth frac(1, c)space.sixth frac(diff arrow(bold(E)), diff t) & = frac(4pi, c)arrow(bold(j)) \
+  nabla times arrow(bold(B)) -thin frac(1, c)thin frac(partial arrow(bold(E)), partial t) & = frac(4pi, c)arrow(bold(j)) \
   nabla dot.op arrow(bold(E)) & = 4 pi rho \
-  nabla times arrow(bold(E))space.sixth +space.sixth frac(1, c)space.sixth frac(diff arrow(bold(B)), diff t) & = arrow(bold(0)) \
+  nabla times arrow(bold(E))thin +thin frac(1, c)thin frac(partial arrow(bold(B)), partial t) & = arrow(bold(0)) \
   nabla dot.op arrow(bold(B)) & = 0
   $$
 $

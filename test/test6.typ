@@ -30,7 +30,7 @@ $
      macron(a)\
      h①\
   grave(=)a\
-  a space.sixth b\
+  a thin b\
   a space b\
   and\
 
