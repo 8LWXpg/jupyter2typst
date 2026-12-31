@@ -764,7 +764,6 @@ pub fn latex_to_typst(latex: Cow<str>) -> Result<Cow<str>, ScannerError> {
 				"overrightharpoon" => accent!(scanner, "harpoon.rt").into(),
 				// P
 				"P" => "pilcrow".into(),
-				"partial" => "diff".into(),
 				"perp" => "bot".into(),
 				"phantom" => format!("#hide[${}$]", latex_to_typst(scanner.next_param()?.into())?).into(),
 				"phi" => "phi.alt".into(),

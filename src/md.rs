@@ -10,7 +10,7 @@ use markdown::{Constructs, ParseOptions, to_mdast};
 use sha1::{Digest, Sha1};
 use url::Url;
 
-use crate::{IMG_PATH, katex, typ};
+use crate::{IMG_PATH, math, typ};
 
 static FOOTNOTE_DEFINITIONS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 /// <name in attachments, file path>
@@ -43,15 +43,9 @@ pub fn md_to_typst(md: &str, attachments: HashMap<String, String>) -> String {
 	ast_parse(&tree, 0).join("\n") + "\n"
 }
 
-const INDENT: &str = "  ";
-
-fn indent(level: usize) -> String {
-	INDENT.repeat(level)
-}
-
 /// Split text into lines and indent every non-empty line.
 fn indented_lines(text: &str, level: usize) -> Vec<String> {
-	let pad = indent(level);
+	let pad = crate::indent(level);
 	text.split('\n')
 		.map(|line| {
 			if line.is_empty() {
@@ -70,7 +64,7 @@ fn inline_children(children: &[Node]) -> String {
 
 /// Render a block AST node into indented output lines.
 fn ast_parse(node: &Node, level: usize) -> Vec<String> {
-	let pad = indent(level);
+	let pad = crate::indent(level);
 	match node {
 		Node::Blockquote(node) => {
 			let mut lines = vec![format!("{pad}#block-quote[")];
@@ -102,7 +96,7 @@ fn ast_parse(node: &Node, level: usize) -> Vec<String> {
 		Node::Html(node) => indented_lines(&html_to_typst(&node.value), level),
 		Node::List(node) => {
 			let marker = if node.ordered { '+' } else { '-' };
-			let child_pad = indent(level + 1);
+			let child_pad = crate::indent(level + 1);
 			let mut lines = Vec::new();
 			for child in &node.children {
 				let mut item = ast_parse(child, level + 1).into_iter();
@@ -118,14 +112,11 @@ fn ast_parse(node: &Node, level: usize) -> Vec<String> {
 			lines
 		}
 		Node::ListItem(node) => node.children.iter().flat_map(|child| ast_parse(child, level)).collect(),
-		Node::Math(node) => vec![format!(
-			"{pad}$ {} $",
-			katex::latex_to_typst((&node.value).into()).unwrap()
-		)],
+		Node::Math(node) => math::block_latex_to_typst(&node.value, level),
 		Node::Paragraph(node) => indented_lines(&inline_children(&node.children), level),
 		Node::Root(node) => node.children.iter().flat_map(|child| ast_parse(child, level)).collect(),
 		Node::Table(node) => {
-			let inner = indent(level + 1);
+			let inner = crate::indent(level + 1);
 			let align = node
 				.align
 				.iter()
@@ -196,7 +187,7 @@ fn inline_parse(node: &Node) -> String {
 			}
 		},
 		Node::InlineCode(node) => format!("`{}`", node.value),
-		Node::InlineMath(node) => format!("${}$", katex::latex_to_typst((&node.value).into()).unwrap()),
+		Node::InlineMath(node) => math::inline_latex_to_typst(&node.value),
 		Node::Link(node) => format!("#link(\"{}\")[{}]", node.url, inline_children(&node.children)),
 		Node::Strong(node) => format!("*{}*", inline_children(&node.children)),
 		Node::TableCell(node) => format!("[{}]", inline_children(&node.children)),
@@ -323,12 +314,23 @@ mod tests {
 	/// Convert Markdown while serializing tests that share global state.
 	fn convert(md: &str) -> String {
 		let _guard = TEST_LOCK.lock().unwrap();
+		let _ = crate::MATH.set(crate::Math::Builtin);
 		md_to_typst(md, HashMap::new())
 	}
 
 	#[test]
 	fn heading_math() {
 		assert_eq!(convert("## heading $math$"), "== heading $m a t h$\n\n")
+	}
+
+	#[test]
+	fn block_math() {
+		assert_eq!(convert("$$\nx\n$$"), "$ x $\n");
+	}
+
+	#[test]
+	fn nested_block_math() {
+		assert_eq!(convert("> $$\n> x\n> $$"), "#block-quote[\n  $ x $\n]\n");
 	}
 
 	#[test]

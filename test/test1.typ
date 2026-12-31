@@ -6,7 +6,7 @@
 
 You can create content with Jupyter notebooks.
 For example, the content for the current page is contained in {download}`this notebook file <./notebooks.ipynb>`.
-```{margin}
+```
 If you'd like to write in plain-text files, but still keep a notebook structure, you can write
 Jupyter notebooks with MyST Markdown, which are then automatically converted to notebooks.
 See [](./myst-notebooks.md) for more details.
@@ -83,16 +83,10 @@ ax.set(title=\"Smoother linez\")"
 #image("./img/37953a513550fe20bdf6382bcee49b1b8222e73a.png")
 ]
 #block[
-```{margin}
-For more information on how to do this,
-check out the {ref}`layout/sidebar` section.
-```
-]
-#block[
 == Removing content before publishing
 
 You can also remove some content before publishing your book to the web.
-For reference, {download}`you can download the notebook content for this page <notebooks.ipynb>`.
+For reference, `you can download the notebook content for this page <notebooks.ipynb>`.
 ]
 #block[
 #code-block("thisvariable = \"none of this should show up in the textbook\"
@@ -149,7 +143,7 @@ See {ref}`hiding/remove-content` for more information about hiding and removing 
 We can do the same for #emph[interactive] material. Below we\'ll display a map
 using #link("https://python-visualization.github.io/folium/")[folium]. When your book is built,
 the code for creating the interactive map is retained.
-```{margin}
+```
 **This will only work for some packages.** They need to be able to output standalone
 HTML/Javascript, and not
 depend on an underlying Python kernel to work.
@@ -198,7 +192,7 @@ menu, see how it is nicely formatted.
 ]
 #block[
 #code-block("!jupyter-book build --help"
-, lang: "python", count: 8)
+, lang: "python", count: 0)
 ]
 #block[
 #result-block("'jupyter-book' ���O�����Υ~���R�O�B�i���檺�{���Χ妸�ɡC

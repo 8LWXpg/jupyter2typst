@@ -741,7 +741,7 @@ Context inside the environment is denoted by `{}`
 | ----------------- | ------------------------------------------- |
 | `\P`              | `pilcrow`                                   |
 | `\parallel`       | `parallel`                                  |
-| `\partial`        | `diff`                                      |
+| `\partial`        | `partial`                                      |
 | `\perp`           | `bot`                                       |
 | `\phantom`        | `#hide[$$1$]`                               |
 | `\phase`          | TODO#no alternative                         |

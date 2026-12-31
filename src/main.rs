@@ -1,5 +1,6 @@
 mod body;
 mod katex;
+mod math;
 mod md;
 mod typ;
 
@@ -27,23 +28,31 @@ struct Args {
 	img_path: PathBuf,
 
 	/// how to handle math in markdown
-	#[arg(short, long, value_enum, default_value_t = Math::Tylax)]
+	#[arg(short, long, value_enum, default_value_t = Math::Builtin)]
 	math: Math,
 }
 
 #[derive(Clone, Debug, ValueEnum)]
 enum Math {
 	/// convert to Typst math
-	Tylax,
+	Builtin,
 	/// wrap in `#mitex()` block
 	Mitex,
 }
 
+const INDENT: &str = "  ";
+
+fn indent(level: usize) -> String {
+	INDENT.repeat(level)
+}
+
 static IMG_PATH: OnceLock<PathBuf> = OnceLock::new();
+static MATH: OnceLock<Math> = OnceLock::new();
 
 fn main() {
 	let args = Args::parse();
 	IMG_PATH.set(args.img_path).unwrap();
+	MATH.set(args.math).unwrap();
 
 	let json: Value = match args.input.extension().and_then(|s| s.to_str()) {
 		Some("ipynb") => {
