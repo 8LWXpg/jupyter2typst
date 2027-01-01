@@ -2,27 +2,24 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::fs::File;
 use std::io::Write;
-use std::sync::{LazyLock, Mutex};
 
 use itertools::Itertools;
-use markdown::mdast::{AlignKind, Node};
+use markdown::mdast::{AlignKind, Link, LinkReference, Node};
 use markdown::{Constructs, ParseOptions, to_mdast};
 use sha1::{Digest, Sha1};
 use url::Url;
 
 use crate::{IMG_PATH, math, typ};
 
-static FOOTNOTE_DEFINITIONS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-/// <name in attachments, file path>
-static ATTACHMENTS: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
-
 pub fn md_to_typst(md: &str, attachments: HashMap<String, String>) -> String {
-	let tree = to_mdast(
+	let root = to_mdast(
 		md,
 		&ParseOptions {
 			constructs: Constructs {
 				math_flow: true,
 				math_text: true,
+				gfm_footnote_definition: false,
+				gfm_label_start_footnote: false,
 				..Constructs::gfm()
 			},
 			..Default::default()
@@ -30,22 +27,37 @@ pub fn md_to_typst(md: &str, attachments: HashMap<String, String>) -> String {
 	)
 	.unwrap();
 
-	// Write tree to debug file
-	// let mut file = File::create("debug.txt").unwrap();
-	// file.write_all(format!("{:#?}", tree).as_bytes()).unwrap();
-	{
-		let mut w_fd = FOOTNOTE_DEFINITIONS.lock().unwrap();
-		*w_fd = footnote_grep(&tree);
-
-		let mut w_a = ATTACHMENTS.lock().unwrap();
-		*w_a = attachments;
-	}
-	ast_parse(&tree, 0).join("\n") + "\n"
+	let mut definitions = HashMap::new();
+	collect_definitions(&root, &mut definitions);
+	let renderer = Renderer {
+		definitions,
+		attachments,
+	};
+	renderer.block(&root) + "\n"
 }
 
-/// Split text into lines and indent every non-empty line.
-fn indented_lines(text: &str, level: usize) -> Vec<String> {
-	let pad = crate::indent(level);
+/// Collect link and image reference definitions. The first definition wins.
+fn collect_definitions(node: &Node, definitions: &mut HashMap<String, String>) {
+	if let Node::Definition(node) = node {
+		definitions
+			.entry(node.identifier.clone())
+			.or_insert_with(|| node.url.clone());
+	}
+	if let Some(children) = node.children() {
+		for child in children {
+			collect_definitions(child, definitions);
+		}
+	}
+}
+
+struct Renderer {
+	definitions: HashMap<String, String>,
+	attachments: HashMap<String, String>,
+}
+
+/// Indent every non-empty line by one level.
+fn indent(text: &str) -> String {
+	let pad = crate::indent(1);
 	text.split('\n')
 		.map(|line| {
 			if line.is_empty() {
@@ -54,178 +66,323 @@ fn indented_lines(text: &str, level: usize) -> Vec<String> {
 				format!("{pad}{line}")
 			}
 		})
-		.collect()
+		.join("\n")
 }
 
-/// Render a sequence of inline AST nodes.
-fn inline_children(children: &[Node]) -> String {
-	children.iter().map(inline_parse).join("")
-}
-
-/// Render a block AST node into indented output lines.
-fn ast_parse(node: &Node, level: usize) -> Vec<String> {
-	let pad = crate::indent(level);
-	match node {
-		Node::Blockquote(node) => {
-			let mut lines = vec![format!("{pad}#block-quote[")];
-			for child in &node.children {
-				lines.extend(ast_parse(child, level + 1));
-			}
-			lines.push(format!("{pad}]"));
-			lines
-		}
-		Node::Code(node) => {
-			let mut lines = vec![format!("{pad}```{}", node.lang.as_deref().unwrap_or_default())];
-			lines.extend(indented_lines(&node.value, level));
-			lines.push(format!("{pad}```"));
-			lines
-		}
-		Node::FootnoteDefinition(_) => Vec::new(),
-		Node::Heading(node) => {
-			let mut lines = indented_lines(
-				&format!(
-					"{} {}",
-					"=".repeat(node.depth as usize),
-					inline_children(&node.children)
-				),
-				level,
-			);
-			lines.push(String::new());
-			lines
-		}
-		Node::Html(node) => indented_lines(&html_to_typst(&node.value), level),
-		Node::List(node) => {
-			let marker = if node.ordered { '+' } else { '-' };
-			let child_pad = crate::indent(level + 1);
-			let mut lines = Vec::new();
-			for child in &node.children {
-				let mut item = ast_parse(child, level + 1).into_iter();
-				let first = item.next().unwrap_or_default();
-				let first = first.strip_prefix(&child_pad).unwrap_or(&first);
-				let sep = if first.is_empty() { "" } else { " " };
-				lines.push(format!("{pad}{marker}{sep}{first}"));
-				lines.extend(item);
-				if node.spread {
-					lines.push(String::new());
-				}
-			}
-			lines
-		}
-		Node::ListItem(node) => node.children.iter().flat_map(|child| ast_parse(child, level)).collect(),
-		Node::Math(node) => math::block_latex_to_typst(&node.value, level),
-		Node::Paragraph(node) => indented_lines(&inline_children(&node.children), level),
-		Node::Root(node) => node.children.iter().flat_map(|child| ast_parse(child, level)).collect(),
-		Node::Table(node) => {
-			let inner = crate::indent(level + 1);
-			let align = node
-				.align
-				.iter()
-				.map(|a| match a {
-					AlignKind::Left => "left",
-					AlignKind::Right => "right",
-					AlignKind::Center => "center",
-					AlignKind::None => "auto",
-				})
-				.join(", ");
-			let mut lines = vec![
-				format!("{pad}#table("),
-				format!("{inner}columns: {},", node.align.len()),
-				format!("{inner}align: ({align}),"),
-				format!("{inner}table.header("),
-			];
-			let mut rows = node.children.iter();
-			if let Some(header) = rows.next() {
-				lines.extend(ast_parse(header, level + 2));
-			}
-			lines.push(format!("{inner}),"));
-			lines.extend(rows.flat_map(|row| ast_parse(row, level + 1)));
-			lines.push(format!("{pad})"));
-			lines.push(String::new());
-			lines
-		}
-		Node::TableRow(node) => vec![format!("{pad}{},", node.children.iter().map(inline_parse).join(", "))],
-		Node::ThematicBreak(_) => vec![format!("{pad}#line(length: 100%)")],
-		_ => unreachable!(),
+/// Wrap with markup syntax if applicable, otherwise in function.
+fn wrap(delim: char, func: &str, body: &str, prev: Option<char>, next: Option<char>) -> String {
+	let first = body.chars().next();
+	let last = body.chars().last();
+	let safe = first.is_some_and(|c| !c.is_whitespace())
+		&& last.is_some_and(|c| !c.is_whitespace())
+		&& !(typ::is_word(prev) && typ::is_word(first))
+		&& !(typ::is_word(last) && typ::is_word(next))
+		&& prev != Some(delim)
+		&& next != Some(delim);
+	if safe {
+		format!("{delim}{body}{delim}")
+	} else {
+		format!("#{func}[{body}]")
 	}
 }
 
-/// Render an inline AST node as a single string.
-fn inline_parse(node: &Node) -> String {
-	match node {
-		Node::Break(_) => "\n".into(),
-		Node::Delete(node) => format!("#strike[{}]", inline_children(&node.children)),
-		Node::Emphasis(node) => format!("#emph[{}]", inline_children(&node.children)),
-		Node::FootnoteReference(node) => {
-			let id = &node.identifier;
-			if let Some(link) = FOOTNOTE_DEFINITIONS.lock().unwrap().get(id) {
-				format!("#link(\"{link}\")[^{id}]")
-			} else {
-				format!("[^{id}]")
+/// Collect plain text from link children, or `None` if formatting is present.
+fn link_text(children: &[Node]) -> Option<String> {
+	let mut text = String::new();
+	for child in children {
+		match child {
+			Node::Text(node) => text.push_str(&node.value),
+			Node::Link(node) => text.push_str(&link_text(&node.children)?),
+			Node::LinkReference(node) => text.push_str(&link_text(&node.children)?),
+			_ => return None,
+		}
+	}
+	Some(text)
+}
+
+fn needs_semicolon(next_text: Option<&str>) -> bool {
+	let Some(text) = next_text else {
+		return false;
+	};
+	let mut chars = text.chars();
+	match chars.next() {
+		Some('(' | ';') => true,
+		Some('.') => chars.next().is_some_and(char::is_alphabetic),
+		_ => false,
+	}
+}
+
+impl Renderer {
+	fn blocks(&self, children: &[Node], separator: &str) -> String {
+		children
+			.iter()
+			.map(|node| self.block(node))
+			.filter(|output| !output.is_empty())
+			.join(separator)
+	}
+
+	fn block(&self, node: &Node) -> String {
+		match node {
+			Node::Blockquote(node) => {
+				let inner = self.blocks(&node.children, "\n\n");
+				if inner.is_empty() {
+					"#block-quote[]".into()
+				} else {
+					format!("#block-quote[\n{}\n]", indent(&inner))
+				}
+			}
+			Node::Code(node) => {
+				// Extend fence if there's more than 3 consequtive '`' in code
+				let longest = node.value.split(|c| c != '`').map(str::len).max().unwrap_or(0);
+				let fence = "`".repeat((longest + 1).max(3));
+				let lang = node.lang.as_deref().unwrap_or_default();
+				if node.value.is_empty() {
+					format!("{fence}{lang}\n{fence}")
+				} else {
+					format!("{fence}{lang}\n{}\n{fence}", node.value)
+				}
+			}
+			Node::Definition(_) => String::new(),
+			Node::Heading(node) => {
+				let content = self
+					.inline_children_in(&node.children, false, true, false)
+					.replace('\n', " ");
+				format!("{} {content}", "=".repeat(node.depth as usize))
+			}
+			Node::Html(node) => html_to_typst(&node.value),
+			Node::List(node) => {
+				let item_sep = if node.spread { "\n\n" } else { "\n" };
+				let mut items = node.children.iter().enumerate().map(|(index, child)| {
+					let Node::ListItem(item) = child else {
+						return self.block(child);
+					};
+					let content_sep = if node.spread || item.spread { "\n\n" } else { "\n" };
+					let content = self.blocks(&item.children, content_sep);
+					let marker = if node.ordered {
+						let start = node.start.unwrap_or(1);
+						if start == 1 {
+							"+".into()
+						} else {
+							format!("{}.", start + index as u32)
+						}
+					} else {
+						"-".into()
+					};
+					match indent(&content).strip_prefix("  ") {
+						Some(body) => format!("{marker} {body}"),
+						None => marker,
+					}
+				});
+				items.join(item_sep)
+			}
+			Node::Math(node) => math::block_latex_to_typst(&node.value, 0).join("\n"),
+			Node::Paragraph(node) => self.inline_children(&node.children),
+			Node::Root(node) => self.blocks(&node.children, "\n\n"),
+			Node::Table(node) => {
+				let align = node
+					.align
+					.iter()
+					.map(|a| match a {
+						AlignKind::Left => "left",
+						AlignKind::Right => "right",
+						AlignKind::Center => "center",
+						AlignKind::None => "auto",
+					})
+					.join(", ");
+				let mut lines = vec![
+					"#table(".into(),
+					format!("  columns: {},", node.align.len()),
+					format!("  align: ({align}),"),
+					"  table.header(".into(),
+				];
+				let mut rows = node.children.iter();
+				if let Some(header) = rows.next() {
+					lines.push(indent(&indent(&self.block(header))));
+				}
+				lines.push("  ),".into());
+				lines.extend(rows.map(|row| indent(&self.block(row))));
+				lines.push(")".into());
+				lines.join("\n")
+			}
+			Node::TableRow(node) => {
+				format!("{},", node.children.iter().map(|cell| self.inline(cell)).join(", "))
+			}
+			Node::ThematicBreak(_) => "#line(length: 100%)".into(),
+			other => {
+				eprintln!("warning: unhandled markdown block node: {other:?}");
+				match other.children() {
+					Some(children) => self.blocks(children, "\n\n"),
+					None => String::new(),
+				}
 			}
 		}
-		Node::Html(node) => html_to_typst(&node.value),
-		Node::Image(node) => match Url::parse(&node.url) {
-			Ok(url) => match url.scheme() {
-				"http" | "https" => format!("#image(\"{}\")", download_image(url)),
-				_ => {
-					let name = node.url.strip_prefix("attachment:").unwrap();
-					let a = ATTACHMENTS.lock().unwrap();
-					if let Some(path) = a.get(name) {
-						format!("#image(\"{path}\")")
-					} else {
-						String::new()
-					}
+	}
+
+	fn inline_children(&self, children: &[Node]) -> String {
+		self.inline_children_in(children, true, true, false)
+	}
+
+	/// Render inline children inside a Typst content block or delimiter.
+	///
+	/// - `children`: inline nodes to render
+	/// - `in_link`: flatten nested links to their label text
+	fn nested(&self, children: &[Node], in_link: bool) -> String {
+		self.inline_children_in(children, true, false, in_link)
+	}
+
+	fn inline(&self, node: &Node) -> String {
+		self.inline_children(std::slice::from_ref(node))
+	}
+
+	/// Render inline children while tracking the syntax context around them.
+	///
+	/// Nodes are processed left to right. The previous emitted character and
+	/// the first character of the next text node drive word-boundary escaping
+	/// and strong/emph shorthand decisions. After rendering a node that starts
+	/// with `#`, a `;` is added when the following text would otherwise attach
+	/// to the call.
+	///
+	/// - `at_line_start`: whether the first node starts a Typst line; updated from emitted newlines
+	/// - `end_is_line_end`: whether the end of `children` is a line end, allowing a bare URL
+	/// - `in_link`: flatten nested links to their label text
+	fn inline_children_in(
+		&self,
+		children: &[Node],
+		mut at_line_start: bool,
+		end_is_line_end: bool,
+		in_link: bool,
+	) -> String {
+		let mut out = String::new();
+		for (index, node) in children.iter().enumerate() {
+			let next_node = children.get(index + 1);
+			let next_text = match next_node {
+				Some(Node::Text(text)) => Some(text.value.as_str()),
+				_ => None,
+			};
+			let next_char = next_text.and_then(|text| text.chars().next());
+			let prev = out.chars().last();
+			let bare_ok = match next_node {
+				None => end_is_line_end,
+				Some(Node::Text(text)) => text.value.chars().next().is_none_or(char::is_whitespace),
+				Some(Node::Break(_)) => true,
+				_ => false,
+			};
+			let mut piece = self.inline_node(node, prev, next_char, at_line_start, bare_ok, in_link);
+			if piece.starts_with('#') && needs_semicolon(next_text) {
+				piece.push(';');
+			}
+			if !piece.is_empty() {
+				at_line_start = piece.ends_with('\n');
+				out.push_str(&piece);
+			}
+		}
+		out
+	}
+
+	/// Render one inline node as a Typst snippet without a trailing `;`.
+	///
+	/// Nested content is rendered through `nested`, which marks the start of
+	/// a content block.
+	///
+	/// - `prev`: previous emitted character, for escaping and shorthand safety
+	/// - `next`: first character of the following text node, for escaping and shorthand safety
+	/// - `at_line_start`: whether text starts a Typst line
+	/// - `bare_ok`: whether a bare URL link may end here
+	/// - `in_link`: flatten nested links to their label text
+	fn inline_node(
+		&self,
+		node: &Node,
+		prev: Option<char>,
+		next: Option<char>,
+		at_line_start: bool,
+		bare_ok: bool,
+		in_link: bool,
+	) -> String {
+		match node {
+			Node::Break(_) => " \\\n".into(),
+			Node::Delete(node) => format!("#strike[{}]", self.nested(&node.children, in_link)),
+			Node::Emphasis(node) => {
+				let body = self.nested(&node.children, in_link);
+				wrap('_', "emph", &body, prev, next)
+			}
+			Node::Html(node) => html_to_typst(&node.value),
+			Node::Image(node) => self.image(&node.url),
+			Node::ImageReference(node) => match self.definitions.get(&node.identifier) {
+				Some(url) => self.image(url),
+				None => {
+					eprintln!("warning: unresolved image reference: {}", node.identifier);
+					typ::escape_content(&node.alt)
 				}
 			},
-			Err(_) => {
-				let name = node.url.strip_prefix("attachment:").unwrap();
-				if let Some(path) = ATTACHMENTS.lock().unwrap().get(name) {
-					format!("#image(\"{path}\")")
+			Node::InlineCode(node) => {
+				if node.value.contains(['`', '\n']) {
+					format!("#raw(\"{}\")", typ::escape_string(&node.value))
 				} else {
-					String::new()
+					format!("`{}`", node.value)
 				}
 			}
-		},
-		Node::InlineCode(node) => format!("`{}`", node.value),
-		Node::InlineMath(node) => math::inline_latex_to_typst(&node.value),
-		Node::Link(node) => format!("#link(\"{}\")[{}]", node.url, inline_children(&node.children)),
-		Node::Strong(node) => format!("*{}*", inline_children(&node.children)),
-		Node::TableCell(node) => format!("[{}]", inline_children(&node.children)),
-		Node::Text(node) => typ::escape_content(&node.value),
-		_ => unreachable!(),
-	}
-}
-
-/// Collect all footnote definitions in an AST subtree.
-fn footnote_grep(node: &Node) -> HashMap<String, String> {
-	let mut definitions: HashMap<String, String> = HashMap::new();
-	match node {
-		Node::FootnoteDefinition(node) => {
-			let mut item = String::new();
-			for child in &node.children {
-				item = footnote_def_parse(child);
+			Node::InlineMath(node) => math::inline_latex_to_typst(&node.value),
+			Node::Link(Link { children, .. }) | Node::LinkReference(LinkReference { children, .. }) if in_link => {
+				self.nested(children, true)
 			}
-			definitions.insert(node.identifier.clone(), item);
-		}
-		_ => {
-			if let Some(children) = node.children() {
-				for child in children {
-					let mut d = footnote_grep(child);
-					definitions.extend(d.drain());
+			Node::Link(node) => self.link(&node.url, &node.children, bare_ok),
+			Node::LinkReference(node) => match self.definitions.get(&node.identifier) {
+				Some(url) => self.link(url, &node.children, bare_ok),
+				None => {
+					eprintln!("warning: unresolved link reference: {}", node.identifier);
+					self.nested(&node.children, in_link)
+				}
+			},
+			Node::Strong(node) => {
+				let body = self.nested(&node.children, in_link);
+				wrap('*', "strong", &body, prev, next)
+			}
+			Node::TableCell(node) => format!("[{}]", self.nested(&node.children, in_link)),
+			Node::Text(node) => typ::escape_content_inner(&node.value, prev, next, at_line_start),
+			other => {
+				eprintln!("warning: unhandled markdown inline node: {other:?}");
+				match other.children() {
+					Some(children) => self.nested(children, in_link),
+					None => String::new(),
 				}
 			}
 		}
 	}
-	definitions
-}
 
-/// Extract plain text from a footnote definition node.
-fn footnote_def_parse(node: &Node) -> String {
-	match node {
-		Node::Paragraph(node) => node.children.iter().map(footnote_def_parse).join(""),
-		Node::Text(node) => node.value.to_owned(),
-		Node::Link(node) => node.url.to_owned(),
-		_ => unreachable!("footnote_def_parse unhandled node: {:?}\n", node),
+	fn link(&self, url: &str, children: &[Node], bare_ok: bool) -> String {
+		let bare = bare_ok
+			&& (url.starts_with("http://") || url.starts_with("https://"))
+			&& !url.chars().any(char::is_whitespace)
+			&& link_text(children).is_some_and(|text| text == url);
+		if bare {
+			url.to_string()
+		} else {
+			format!(
+				"#link(\"{}\")[{}]",
+				typ::escape_string(url),
+				self.nested(children, true)
+			)
+		}
+	}
+
+	fn image(&self, url: &str) -> String {
+		let path = if let Some(name) = url.strip_prefix("attachment:") {
+			let Some(path) = self.attachments.get(name) else {
+				eprintln!("warning: missing attachment: {name}");
+				return String::new();
+			};
+			path.clone()
+		} else if let Ok(parsed) = Url::parse(url)
+			&& matches!(parsed.scheme(), "http" | "https")
+		{
+			let Some(path) = download_image(parsed) else {
+				return format!("#link(\"{}\")[{}]", typ::escape_string(url), typ::escape_content(url));
+			};
+			path
+		} else {
+			url.to_string()
+		};
+		format!("#image(\"{}\")", typ::escape_string(&path))
 	}
 }
 
@@ -238,8 +395,8 @@ pub fn sha1(s: &str) -> String {
 	})
 }
 
-/// Download an image into the image directory and return its Typst path or URL.
-fn download_image(url: Url) -> String {
+/// Download an image into the image directory and return its Typst path.
+fn download_image(url: Url) -> Option<String> {
 	println!("Downloading image from {url}");
 	let mut response = match ureq::get(url.as_str())
 		.config()
@@ -249,42 +406,44 @@ fn download_image(url: Url) -> String {
 	{
 		Ok(r) => r,
 		Err(e) => {
-			println!("Download image at {url} failed: {e}");
-			return url.as_str().to_string();
+			eprintln!("warning: download image at {url} failed: {e}");
+			return None;
 		}
 	};
 
 	let img_bytes = match response.body_mut().read_to_vec() {
 		Ok(bytes) => bytes,
 		Err(e) => {
-			println!("Download image at {url} failed: {e}");
-			return url.as_str().to_string();
+			eprintln!("warning: download image at {url} failed: {e}");
+			return None;
 		}
 	};
-	let content_type = match response.headers().get("content-type").map(|v| v.to_str().unwrap()) {
+	let content_type = match response
+		.headers()
+		.get("content-type")
+		.and_then(|value| value.to_str().ok())
+	{
 		Some("image/png") => "png",
 		Some("image/jpeg") => "jpg",
 		Some("image/gif") => "gif",
 		Some("image/svg+xml") => "svg",
 		Some(c) => {
-			println!("Unsupported image format: {c}");
-			return url.as_str().to_string();
+			eprintln!("warning: unsupported image format: {c}");
+			return None;
 		}
 		None => {
-			// guess image format, not containing svg
+			// Guess image format, not containing SVG
 			match image::guess_format(&img_bytes) {
-				Ok(format) => match format {
-					image::ImageFormat::Png => "png",
-					image::ImageFormat::Jpeg => "jpg",
-					image::ImageFormat::Gif => "gif",
-					_ => {
-						println!("Unsupported image format: {format:?}");
-						return url.as_str().to_string();
-					}
-				},
+				Ok(image::ImageFormat::Png) => "png",
+				Ok(image::ImageFormat::Jpeg) => "jpg",
+				Ok(image::ImageFormat::Gif) => "gif",
+				Ok(format) => {
+					eprintln!("warning: unsupported image format: {format:?}");
+					return None;
+				}
 				Err(e) => {
-					eprintln!("{e}");
-					return url.as_str().to_string();
+					eprintln!("warning: {e}");
+					return None;
 				}
 			}
 		}
@@ -297,7 +456,7 @@ fn download_image(url: Url) -> String {
 	let mut file = File::create(&path).unwrap();
 	file.write_all(&img_bytes).unwrap();
 	println!("Downloaded image to {}", path.display());
-	typ::path(&path)
+	Some(typ::path(&path))
 }
 
 pub fn html_to_typst(html: &str) -> String {
@@ -309,18 +468,18 @@ pub fn html_to_typst(html: &str) -> String {
 mod tests {
 	use super::*;
 
-	static TEST_LOCK: Mutex<()> = Mutex::new(());
-
-	/// Convert Markdown while serializing tests that share global state.
 	fn convert(md: &str) -> String {
-		let _guard = TEST_LOCK.lock().unwrap();
+		convert_with(md, HashMap::new())
+	}
+
+	fn convert_with(md: &str, attachments: HashMap<String, String>) -> String {
 		let _ = crate::MATH.set(crate::Math::Builtin);
-		md_to_typst(md, HashMap::new())
+		md_to_typst(md, attachments)
 	}
 
 	#[test]
 	fn heading_math() {
-		assert_eq!(convert("## heading $math$"), "== heading $m a t h$\n\n")
+		assert_eq!(convert("## heading $math$"), "== heading $m a t h$\n")
 	}
 
 	#[test]
@@ -331,26 +490,6 @@ mod tests {
 	#[test]
 	fn nested_block_math() {
 		assert_eq!(convert("> $$\n> x\n> $$"), "#block-quote[\n  $ x $\n]\n");
-	}
-
-	#[test]
-	fn mdast() {
-		let md = "$$\n\\LaTeX\n$$\n$\\KaTeX$";
-		println!(
-			"{:#?}",
-			to_mdast(
-				md,
-				&ParseOptions {
-					constructs: Constructs {
-						math_flow: true,
-						math_text: true,
-						..Constructs::gfm()
-					},
-					..Default::default()
-				}
-			)
-			.unwrap()
-		);
 	}
 
 	/// Ensure all heading depths convert, including escaped h7.
@@ -399,13 +538,82 @@ mod tests {
 			convert(md),
 			"\
 *bold*
-#emph[italic]
-#emph[*bold italic*]
+_italic_
+_*bold italic*_
 #strike[strike through]
-- #strike[#emph[*Recursive*]]
-- #emph[*#strike[Recursive reversed]*]
+
+- #strike[_*Recursive*_]
+- _*#strike[Recursive reversed]*_
 "
 		);
+	}
+
+	#[test]
+	fn inline_shorthand_and_escaping() {
+		assert_eq!(convert("foo**bar**baz"), "foo#strong[bar]baz\n");
+		assert_eq!(convert("**中**文"), "*中*文\n");
+		assert_eq!(convert("**a**(b)"), "*a*(b)\n");
+		assert_eq!(convert("x**a**(b)"), "x#strong[a];(b)\n");
+		assert_eq!(convert("snake_case"), "snake_case\n");
+		assert_eq!(convert("a - b + c = d / e"), "a - b + c = d / e\n");
+		assert_eq!(convert("\\- item"), "\\- item\n");
+		assert_eq!(convert("1\\. item"), "1\\. item\n");
+		assert_eq!(convert("1. item"), "+ item\n");
+		assert_eq!(convert("**- a**"), "*\\- a*\n");
+		assert_eq!(convert("[- a](url)"), "#link(\"url\")[\\- a]\n");
+		assert!(convert("| A |\n| --- |\n| - a |").contains("[\\- a]"));
+	}
+
+	#[test]
+	fn links_and_code() {
+		assert_eq!(
+			convert("[link](https://example.com/a_b)"),
+			"#link(\"https://example.com/a_b\")[link]\n"
+		);
+		assert_eq!(convert("<https://example.com/a_b>"), "https://example.com/a_b\n");
+		assert_eq!(
+			convert("https://example.com/a_b tail"),
+			"https://example.com/a_b tail\n"
+		);
+		assert_eq!(
+			convert("[https://example.com/a_b](https://example.com/a_b).(next)"),
+			"#link(\"https://example.com/a_b\")[https:\\//example.com/a_b].(next)\n"
+		);
+		assert_eq!(convert("`code`"), "`code`\n");
+		assert_eq!(convert("``a`b``"), "#raw(\"a`b\")\n");
+		assert_eq!(convert("a `b` (c)"), "a `b` (c)\n");
+	}
+
+	#[test]
+	fn images_and_references() {
+		assert_eq!(convert("![](fig.png)"), "#image(\"fig.png\")\n");
+		let mut attachments = HashMap::new();
+		attachments.insert("a.png".to_string(), "img/a.png".to_string());
+		assert_eq!(
+			convert_with("![](attachment:a.png)", attachments),
+			"#image(\"img/a.png\")\n"
+		);
+		assert_eq!(convert("![](attachment:missing.png)"), "\n");
+		assert_eq!(convert("![alt][img]\n\n[img]: fig.png"), "#image(\"fig.png\")\n");
+	}
+
+	#[test]
+	fn footnotes_and_references() {
+		let md = "\
+Here is a simple footnote[^1]. With some additional text after it[^2].
+
+[^1]: https://www.example.com
+
+[^2]: *some*
+";
+		assert_eq!(
+			convert(md),
+			"Here is a simple footnote#link(\"https://www.example.com\")[^1]. With some additional text after it#link(\"*some*\")[^2].\n"
+		);
+		assert_eq!(convert("[^1]: some *text*"), "\\[^1\\]: some _text_\n");
+		assert_eq!(convert("missing[^nope]"), "missing\\[^nope\\]\n");
+		assert_eq!(convert("[a][b]\n\n[b]: url"), "#link(\"url\")[a]\n");
+		assert_eq!(convert("[a][b]\n\n[b]: first\n\n[b]: second"), "#link(\"first\")[a]\n");
 	}
 
 	#[test]
@@ -466,9 +674,11 @@ mod tests {
 #block-quote[
   aa
   aa
+
   #block-quote[
     bb
     bb
+
     #block-quote[
       cc
       cc
@@ -509,15 +719,15 @@ mod tests {
 + c
 
 + c
-
 "
 		);
+		assert_eq!(convert("3. a\n4. b"), "3. a\n4. b\n");
 	}
 
 	/// Ensure thematic breaks convert to Typst lines.
 	#[test]
 	fn thematic_breaks() {
-		assert_eq!(convert("---\n***\n"), "#line(length: 100%)\n#line(length: 100%)\n");
+		assert_eq!(convert("---\n***\n"), "#line(length: 100%)\n\n#line(length: 100%)\n");
 	}
 
 	/// Ensure fenced code blocks preserve language and whitespace.
@@ -540,6 +750,7 @@ int method() {
 ```
 code
 ```
+
 ```
 int method() {
 \treturn 2137;
@@ -547,24 +758,10 @@ int method() {
 ```
 "
 		);
-	}
-
-	/// Ensure footnote definitions and unresolved references convert correctly.
-	#[test]
-	fn footnotes() {
-		let md = "\
-Here is a simple footnote[^1]. With some additional text after it[^2].
-
-[^1]: https://www.example.com
-
-[^2]: ./out.typ no
-";
 		assert_eq!(
-			convert(md),
-			r#"Here is a simple footnote#link("https://www.example.com")[^1]. With some additional text after it#link("./out.typ no")[^2].
-"#
+			convert("````md\n```\ncode\n```\n````"),
+			"````md\n```\ncode\n```\n````\n"
 		);
-		assert_eq!(convert("missing[^nope]"), "missing[^nope]\n");
 	}
 
 	#[test]
@@ -588,7 +785,6 @@ Here is a simple footnote[^1]. With some additional text after it[^2].
   [Header], [Title], [AAAA], [XXX], [XXX],
   [Paragraph], [Text], [BBBB], [XXX], [XXX],
 )
-
 "
 		)
 	}

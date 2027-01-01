@@ -45,6 +45,7 @@
 }
 
 #let template(body) = {
+  set smartquote(enabled: false)
   set page(height: auto)
   body
 }

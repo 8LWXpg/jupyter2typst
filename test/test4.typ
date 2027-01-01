@@ -16,16 +16,20 @@
 
 \#\#\#\#\#\#\# h7
 *bold*
-#emph[italic]
-#emph[*bold italic*]
+_italic_
+_*bold italic*_
 #strike[strike through]
+
 #block-quote[
   quote
 ]
+
 - l
 - l
 - l
+
 #line(length: 100%)
+
 - list1
   - list2
     - list3
@@ -33,6 +37,7 @@
         - list5
           - list6
             - list7
+
 - list1
   - list2
     - list3
@@ -40,22 +45,29 @@
         - list5
           - list6
             - list7
+
 + list
 + list
 + list
   #link("https://www.google.com")[link]
   #image("img/7e70d3c88dbf90fadf0da23862f0113ea3e96d91.png")
   `code`
+
 #line(length: 100%)
+
 #line(length: 100%)
-Here is a simple footnote#link("https://www.example.com")[^1]. With some additional text after it#link("./out.typ no")[^2].
+
+Here is a simple footnote#link("https://www.example.com")[^1]. With some additional text after it#link("*some*")[^2].
+
 ```
 code
 ```
+
 ```
 code 
 block
 ```
+
 #table(
   columns: 3,
   align: (auto, auto, auto),
@@ -94,11 +106,13 @@ block
 === Lists
 
 #line(length: 100%)
-- Inline #emph[code] `aaaaz`
+
+- Inline _code_ `aaaaz`
 - My *favorite search* engine is #strike[not] #link("https://duckduckgo.com")[Duck Duck Go].
-- #strike[#emph[*Recursive*]]
-- #emph[*#strike[Recursive reversed]*]
+- #strike[_*Recursive*_]
+- _*#strike[Recursive reversed]*_
 - Item 4
+
 + Item
 
 + Item
@@ -118,14 +132,17 @@ int method() {
 	return 2137;
 }
 ```
+
 ===== Quotes
 
 #block-quote[
   aa
   aa
+
   #block-quote[
     bb
     bb
+
     #block-quote[
       cc
       cc
@@ -136,6 +153,7 @@ int method() {
     ]
   ]
 ]
+
 #block-quote[
   single line
 ]
