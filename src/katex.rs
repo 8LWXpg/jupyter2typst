@@ -182,6 +182,20 @@ impl<'a> Scanner<'a> {
 	pub fn until_end(&mut self, env: &str) -> String {
 		self.until_matching(&format!("\\begin{{{env}}}"), &format!("\\end{{{env}}}"))
 	}
+
+	pub fn xarrow(&mut self, sym: &str) -> Result<String, ScannerError> {
+		// `next_param_optional` doesn't skip whitespace itself
+		while self.peek().is_some_and(|c| c.is_whitespace()) {
+			self.next();
+		}
+		let below = self.next_param_optional();
+		let above = latex_to_typst(self.next_param()?.into())?;
+		let mut ret = format!("stretch({sym})^({above})");
+		if !below.is_empty() {
+			ret += &format!("_({})", latex_to_typst(below.into())?);
+		}
+		Ok(ret)
+	}
 }
 
 impl Iterator for Scanner<'_> {
@@ -933,24 +947,25 @@ pub fn latex_to_typst(latex: Cow<str>) -> Result<Cow<str>, ScannerError> {
 				"wr" => "wreath".into(),
 				// X
 				"xcancel" => single!(scanner, "cancel", "cross: #true").into(),
-				"xhookleftarrow" => single!(scanner, "xarrow", "sym: arrow.l.hook").into(),
-				"xhookrightarrow" => single!(scanner, "xarrow", "sym: arrow.r.hook").into(),
-				"xLeftarrow" => single!(scanner, "xarrow", "sym: arrow.l.double").into(),
-				"xleftarrow" => single!(scanner, "xarrow", "sym: arrow.l").into(),
-				"xleftharpoondown" => single!(scanner, "xarrow", "sym: harpoon.lb").into(),
-				"xleftharpoonup" => single!(scanner, "xarrow", "sym: harpoon.lt").into(),
-				"xLeftrightarrow" => single!(scanner, "xarrow", "sym: arrow.l.r.double").into(),
-				"xleftrightarrow" => single!(scanner, "xarrow", "sym: arrow.l.r").into(),
-				"xleftrightharpoons" => single!(scanner, "xarrow", "sym: harpoons.ltrb").into(),
-				"xlongequal" => single!(scanner, "xarrow", "sym: equal").into(),
-				"xmapsto" => single!(scanner, "xarrow", "sym: arrow.r.bar").into(),
-				"xRightarrow" => single!(scanner, "xarrow", "sym: arrow.r.double").into(),
-				"xrightarrow" => single!(scanner, "xarrow", "sym: arrow.r").into(),
-				"xrightharpoondown" => single!(scanner, "xarrow", "sym: harpoon.rb").into(),
-				"xrightharpoonup" => single!(scanner, "xarrow", "sym: harpoon.rt").into(),
-				"xrightleftharpoons" => single!(scanner, "xarrow", "sym: harpoons.rtlb").into(),
-				"xtwoheadleftarrow" => single!(scanner, "xarrow", "sym: arrow.l.twohead").into(),
-				"xtwoheadrightarrow" => single!(scanner, "xarrow", "sym: arrow.r.twohead").into(),
+				"xhookleftarrow" => scanner.xarrow("arrow.l.hook")?.into(),
+				"xhookrightarrow" => scanner.xarrow("arrow.r.hook")?.into(),
+				"xLeftarrow" => scanner.xarrow("arrow.l.double")?.into(),
+				"xleftarrow" => scanner.xarrow("arrow.l")?.into(),
+				"xleftharpoondown" => scanner.xarrow("harpoon.lb")?.into(),
+				"xleftharpoonup" => scanner.xarrow("harpoon.lt")?.into(),
+				"xLeftrightarrow" => scanner.xarrow("arrow.l.r.double")?.into(),
+				"xleftrightarrow" => scanner.xarrow("arrow.l.r")?.into(),
+				"xleftrightharpoons" => scanner.xarrow("harpoons.ltrb")?.into(),
+				"xlongequal" => scanner.xarrow("=")?.into(),
+				"xmapsto" => scanner.xarrow("arrow.r.bar")?.into(),
+				"xRightarrow" => scanner.xarrow("arrow.r.double")?.into(),
+				"xrightarrow" => scanner.xarrow("arrow.r")?.into(),
+				"xrightharpoondown" => scanner.xarrow("harpoon.rb")?.into(),
+				"xrightharpoonup" => scanner.xarrow("harpoon.rt")?.into(),
+				"xrightleftharpoons" => scanner.xarrow("harpoons.rtlb")?.into(),
+				"xtofrom" => scanner.xarrow("arrows.rl")?.into(),
+				"xtwoheadleftarrow" => scanner.xarrow("arrow.l.twohead")?.into(),
+				"xtwoheadrightarrow" => scanner.xarrow("arrow.r.twohead")?.into(),
 				// YZ
 				"Z" => "ZZ".into(),
 				word => Cow::Owned(word.to_string()),
@@ -1209,6 +1224,8 @@ c &= d
 \end{align}"#,
 				"a &= b \\\nc &= d",
 			),
+			(r"\xrightarrow[n \to \infty]{f}", "stretch(arrow.r)^(f)_(n -> infinity)"),
+			(r"\xrightarrow{f}", "stretch(arrow.r)^(f)"),
 		] {
 			assert_eq!(latex_to_typst(input.into()).unwrap(), expected, "input: {input}");
 		}

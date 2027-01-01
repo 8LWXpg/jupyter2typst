@@ -1088,25 +1088,25 @@ Some command here is text mode only
 | `\xdef`               | TODO#scripting                      |
 | `\Xi`                 | `Xi`                                |
 | `\xi`                 | `xi`                                |
-| `\xhookleftarrow`     | `xarrow(sym: arrow.l.hook, $1)`     |
-| `\xhookrightarrow`    | `xarrow(sym: arrow.r.hook, $1)`     |
-| `\xLeftarrow`         | `xarrow(sym: arrow.l.double, $1)`   |
-| `\xleftarrow`         | `xarrow(sym: arrow.l, $1)`          |
-| `\xleftharpoondown`   | `xarrow(sym: harpoon.lb, $1)`       |
-| `\xleftharpoonup`     | `xarrow(sym: harpoon.lt, $1)`       |
-| `\xLeftrightarrow`    | `xarrow(sym: arrow.l.r.double, $1)` |
-| `\xleftrightarrow`    | `xarrow(sym: arrow.l.r, $1)`        |
-| `\xleftrightharpoons` | `xarrow(sym: harpoons.ltrb, $1)`    |
-| `\xlongequal`         | `xarrow(sym: eq, $1)`               |
-| `\xmapsto`            | `xarrow(sym: arrow.r.bar, $1)`      |
-| `\xRightarrow`        | `xarrow(sym: arrow.r.double, $1)`   |
-| `\xrightarrow`        | `xarrow(sym: arrow.r, $1)`          |
-| `\xrightharpoondown`  | `xarrow(sym: harpoon.rb, $1)`       |
-| `\xrightharpoonup`    | `xarrow(sym: harpoon.rt, $1)`       |
-| `\xrightleftharpoons` | `xarrow(sym: harpoons.rtlb, $1)`    |
-| `\xtofrom`            | `xarrow(sym: arrow.l.r, $1)`        |
-| `\xtwoheadleftarrow`  | `xarrow(sym: arrow.l.twohead, $1)`  |
-| `\xtwoheadrightarrow` | `xarrow(sym: arrow.r.twohead, $1)`  |
+| `\xhookleftarrow`     | `stretch(arrow.l.hook)^($1)`     |
+| `\xhookrightarrow`    | `stretch(arrow.r.hook)^($1)`     |
+| `\xLeftarrow`         | `stretch(arrow.l.double)^($1)`   |
+| `\xleftarrow`         | `stretch(arrow.l)^($1)`          |
+| `\xleftharpoondown`   | `stretch(harpoon.lb)^($1)`       |
+| `\xleftharpoonup`     | `stretch(harpoon.lt)^($1)`       |
+| `\xLeftrightarrow`    | `stretch(arrow.l.r.double)^($1)` |
+| `\xleftrightarrow`    | `stretch(arrow.l.r)^($1)`        |
+| `\xleftrightharpoons` | `stretch(harpoons.ltrb)^($1)`    |
+| `\xlongequal`         | `stretch(=)^($1)`                |
+| `\xmapsto`            | `stretch(arrow.r.bar)^($1)`      |
+| `\xRightarrow`        | `stretch(arrow.r.double)^($1)`   |
+| `\xrightarrow`        | `stretch(arrow.r)^($1)`          |
+| `\xrightharpoondown`  | `stretch(harpoon.rb)^($1)`       |
+| `\xrightharpoonup`    | `stretch(harpoon.rt)^($1)`       |
+| `\xrightleftharpoons` | `stretch(harpoons.rtlb)^($1)`    |
+| `\xtofrom`            | `stretch(arrows.rl)^($1)`        |
+| `\xtwoheadleftarrow`  | `stretch(arrow.l.twohead)^($1)`  |
+| `\xtwoheadrightarrow` | `stretch(arrow.r.twohead)^($1)`  |
 
 ## YZ
 
