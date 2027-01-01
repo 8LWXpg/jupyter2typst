@@ -50,9 +50,20 @@ impl<'a> Scanner<'a> {
 		self.0.peek()
 	}
 
+	/// Returns the next non-whitespace character, consuming any leading whitespace.
+	pub fn peek_char(&mut self) -> Option<char> {
+		self.find(|c| !c.is_whitespace())
+	}
+
+	/// Return characters until one of the characters **not** in `chars` is found.
+	/// The ending character is consumed
+	pub fn until_chars_not(&mut self, chars: &str) -> String {
+		self.take_while(|&c| !chars.contains(c)).collect()
+	}
+
 	/// Returns the next word (ASCII alphabet only) in the scanner.
 	pub fn next_word(&mut self) -> String {
-		let mut ret: String = self.0.peeking_take_while(|&c| c.is_ascii_alphabetic()).collect();
+		let mut ret: String = self.0.peeking_take_while(|c| c.is_ascii_alphabetic()).collect();
 		// pick up `\operatorname*` specifically
 		if ret == "operatorname"
 			&& let Some('*') = self.peek()
@@ -64,16 +75,18 @@ impl<'a> Scanner<'a> {
 		ret
 	}
 
-	/// Returns the next LaTeX parameter in the scanner.
+	/// Returns the next parameter in the scanner.
 	pub fn next_param(&mut self) -> Result<String, ScannerError> {
 		let mut ret = String::new();
 
 		// trim whitespace
-		let next = self.by_ref().find(|&c| !c.is_whitespace());
+		let Some(next) = self.peek_char() else {
+			return Err(ScannerError::unexpected_eof(self));
+		};
 
 		// check if next character is `\`, `{`, or any other character
 		match next {
-			Some('\\') => {
+			'\\' => {
 				ret.push('\\');
 				match self.next_word().as_str() {
 					"" => ret.push(self.next().ok_or_else(|| ScannerError::unexpected_eof(&mut *self))?),
@@ -92,7 +105,7 @@ impl<'a> Scanner<'a> {
 					}
 				}
 			}
-			Some('{') => {
+			'{' => {
 				let mut depth = 0;
 				ret.extend(self.by_ref().take_while(|&c| match c {
 					'{' => {
@@ -107,13 +120,12 @@ impl<'a> Scanner<'a> {
 					_ => true,
 				}));
 			}
-			Some(c) => ret.push(c),
-			None => return Err(ScannerError::unexpected_eof(self)),
+			c => ret.push(c),
 		}
 		Ok(ret)
 	}
 
-	/// Returns the next LaTeX optional parameter in the scanner
+	/// Returns the next optional parameter in the scanner
 	/// returns empty string if there's no optional parameter
 	pub fn next_param_optional(&mut self) -> String {
 		let mut ret = String::new();
@@ -129,30 +141,46 @@ impl<'a> Scanner<'a> {
 		ret
 	}
 
-	/// Return characters until one of the characters in `chars` is found.
-	/// The ending character is consumed
-	pub fn until_chars(&mut self, chars: &str) -> String {
-		self.take_while(|&c| chars.contains(c)).collect()
+	/// Returns the next delimiter without consuming trailing whitespace or attaching scripts,
+	/// unlike [`Scanner::next_param`]. `.` is returned as an empty string.
+	pub fn next_delim(&mut self) -> Result<String, ScannerError> {
+		let eof = || ScannerError::unexpected_eof("delimiter");
+		let c = self.peek_char().ok_or_else(eof)?;
+		if c != '\\' {
+			return Ok(if c == '.' { String::new() } else { c.to_string() });
+		}
+		let word = self.next_word();
+		Ok(match word.as_str() {
+			"" => format!("\\{}", self.next().ok_or_else(eof)?),
+			_ => format!("\\{word}"),
+		})
 	}
 
-	/// Return characters until one of the characters **not** in `chars` is found.
-	/// The ending character is consumed
-	pub fn until_chars_not(&mut self, chars: &str) -> String {
-		self.take_while(|&c| !chars.contains(c)).collect()
-	}
-
-	/// Return characters until match the input string.
-	/// The ending string is consumed
-	pub fn until_string(&mut self, string: &str) -> String {
+	/// Returns the text up to the `close` matching an already consumed `open`, consuming `close`
+	pub fn until_matching(&mut self, open: &str, close: &str) -> String {
 		let mut ret = String::new();
-		for c in self.by_ref() {
+		let mut depth = 0;
+		while let Some(c) = self.next() {
 			ret.push(c);
-			if ret.ends_with(string) {
-				ret.truncate(ret.len() - string.len());
-				break;
+			// don't let `\left` match `\leftarrow`
+			if c.is_ascii_alphabetic() && self.peek().is_some_and(|n| n.is_ascii_alphabetic()) {
+				continue;
+			}
+			if ret.ends_with(close) {
+				if depth == 0 {
+					ret.truncate(ret.len() - close.len());
+					break;
+				}
+				depth -= 1;
+			} else if ret.ends_with(open) {
+				depth += 1;
 			}
 		}
 		ret
+	}
+
+	pub fn until_end(&mut self, env: &str) -> String {
+		self.until_matching(&format!("\\begin{{{env}}}"), &format!("\\end{{{env}}}"))
 	}
 }
 
@@ -162,42 +190,6 @@ impl Iterator for Scanner<'_> {
 	fn next(&mut self) -> Option<Self::Item> {
 		self.0.next()
 	}
-}
-
-macro_rules! matrix {
-	// no alignment in matrix currently
-	($scanner:expr, $param:expr, $delim:expr) => {{
-		format!(
-			"mat(delim: {}, {})",
-			$delim,
-			matrix_to_typst($scanner.until_string(&format!("\\end{{{}}}", $param)))?
-		)
-	}};
-	($scanner:expr, $param:expr) => {{
-		format!(
-			"mat({})",
-			matrix_to_typst($scanner.until_string(&format!("\\end{{{}}}", $param)))?
-		)
-	}};
-}
-
-macro_rules! matrix_opt {
-	// no alignment in matrix currently
-	($scanner:expr, $param:expr, $delim:expr) => {{
-		$scanner.next_param_optional();
-		format!(
-			"mat(delim: {}, {})",
-			$delim,
-			matrix_to_typst($scanner.until_string(&format!("\\end{{{}}}", $param)))?
-		)
-	}};
-	($scanner:expr, $param:expr) => {{
-		$scanner.next_param_optional();
-		format!(
-			"mat({})",
-			matrix_to_typst($scanner.until_string(&format!("\\end{{{}}}", $param)))?
-		)
-	}};
 }
 
 macro_rules! single {
@@ -308,75 +300,15 @@ pub fn latex_to_typst(latex: Cow<str>) -> Result<Cow<str>, ScannerError> {
 				"Bbbk" => "bb(k)".into(),
 				"bcancel" => single!(scanner, "cancel", "inverted: #true").into(),
 				"begin" => {
-					// Skip numbering because there's an issue for numbering equation separately in
-					// Typst
-					let param = scanner.next_param()?;
-					match param.as_str() {
-						"align" | "align*" | "aligned" | "equation" | "equation*" | "gather" | "gather*"
-						| "gathered" | "split" => format!(
-							"$${}$$",
-							latex_to_typst(scanner.until_string(&format!("\\end{{{param}}}")).into())?
-						)
-						.into(),
-						"alignat" | "alignat*" | "alignedat" => {
-							scanner.next_param()?;
-							format!(
-								"$${}$$",
-								latex_to_typst(scanner.until_string(&format!("\\end{{{param}}}")).into())?
-							)
-							.into()
-						}
-						"array" | "darray" => {
-							let _ = scanner.next_param();
-							format!(
-								"mat(delim: #none, {})",
-								matrix_to_typst(scanner.until_string(&format!("\\end{{{param}}}")))?
-							)
-							.into()
-						}
-						"Bmatrix" => matrix!(scanner, param, "\"{\"").into(),
-						"Bmatrix*" => matrix_opt!(scanner, param, "\"{\"").into(),
-						"bmatrix" => matrix!(scanner, param, "\"[\"").into(),
-						"bmatrix*" => matrix_opt!(scanner, param, "\"[\"").into(),
-						"cases" | "dcases" => format!(
-							"cases({})",
-							scanner
-								.until_string(&format!("\\end{{{param}}}"))
-								.split("\\\\")
-								.map(|s| latex_to_typst(s.into()))
-								.collect::<Result<Vec<_>, _>>()?
-								.join(",")
-						)
-						.into(),
-						"CD" => {
-							// TODO: begin{CD}
-							format!("CD({})", scanner.until_string(&format!("\\end{{{param}}}"))).into()
-						}
-						"matrix" => matrix!(scanner, param, "#none").into(),
-						"matrix*" => matrix_opt!(scanner, param, "#none").into(),
-						"pmatrix" => matrix!(scanner, param, "\"(\"").into(),
-						"pmatrix*" => matrix_opt!(scanner, param, "\"(\"").into(),
-						"rcases" => format!(
-							"cases(reverse: #true, {})",
-							scanner
-								.until_string(&format!("\\end{{{param}}}"))
-								.split("\\\\")
-								.map(|s| latex_to_typst(s.into()))
-								.collect::<Result<Vec<_>, _>>()?
-								.join(",")
-						)
-						.into(),
-						"smallmatrix" => format!(
-							"inline(mat(delim: #none, {}))",
-							matrix_to_typst(scanner.until_string(&format!("\\end{{{param}}}")))?
-						)
-						.into(),
-						"Vmatrix" => matrix!(scanner, param, "\"||\"").into(),
-						"Vmatrix*" => matrix_opt!(scanner, param, "\"||\"").into(),
-						"vmatrix" => matrix!(scanner, param, "\"|\"").into(),
-						"vmatrix*" => matrix_opt!(scanner, param, "\"|\"").into(),
-						_ => unreachable!(),
+					let env = scanner.next_param()?;
+					if matches!(env.as_str(), "alignat" | "alignat*" | "alignedat" | "array" | "darray") {
+						scanner.next_param()?;
 					}
+					if env.ends_with("matrix*") {
+						scanner.next_param_optional();
+					}
+					let body = scanner.until_end(&env);
+					environment(&env, body)?.into()
 				}
 				"between" => "≬".into(),
 				"bigcap" => "inter.big".into(),
@@ -616,13 +548,23 @@ pub fn latex_to_typst(latex: Cow<str>) -> Result<Cow<str>, ScannerError> {
 				"ldotp" => ".".into(),
 				"le" | "leq" => "<=".into(),
 				"leadsto" => "arrow.r.squiggly".into(),
-				"left" => format!(
-					"lr({}{}{})",
-					scanner.next_param()?,
-					latex_to_typst(scanner.until_string("\\right").into())?,
-					scanner.next_param()?,
-				)
-				.into(),
+				"left" => {
+					let left = latex_to_typst(scanner.next_delim()?.into())?;
+					let body = latex_to_typst(scanner.until_matching(r"\left", r"\right").into())?;
+					let right = latex_to_typst(scanner.next_delim()?.into())?;
+					// keep `chevron.l` from gluing to the body
+					let sep = if left.ends_with(char::is_alphabetic) && body.starts_with(char::is_alphanumeric) {
+						" "
+					} else {
+						""
+					};
+					let sep2 = if body.ends_with(char::is_alphanumeric) && right.starts_with(char::is_alphabetic) {
+						" "
+					} else {
+						""
+					};
+					format!("lr({left}{sep}{body}{sep2}{right})").into()
+				}
 				"lfloor" => "floor.l".into(),
 				"lgroup" => "shell.l".into(),
 				"lhd" | "vartriangleleft" => "lt.closed".into(),
@@ -1013,15 +955,16 @@ pub fn latex_to_typst(latex: Cow<str>) -> Result<Cow<str>, ScannerError> {
 				"Z" => "ZZ".into(),
 				word => Cow::Owned(word.to_string()),
 			},
-			_ if BINARY_OPERATORS.contains(&c) => match scanner.peek() {
-				Some('{') => format!("{}({})", c, latex_to_typst(scanner.next_param()?.into())?).into(),
-				Some(&next) => {
+			_ if BINARY_OPERATORS.contains(&c) => {
+				while scanner.peek().is_some_and(|c| c.is_whitespace()) {
 					scanner.next();
-					format!("{c}{next}").into()
 				}
-				_ => unreachable!(),
-			},
-			'%' => format!("//{}\n", scanner.until_chars("\n")).into(),
+				match scanner.peek() {
+					Some('{') => format!("{c}({})", latex_to_typst(scanner.next_param()?.into())?).into(),
+					_ => c.to_string().into(),
+				}
+			}
+			'%' => format!("//{}\n", scanner.until_chars_not("\n")).into(),
 			'~' => "space.nobreak".into(),
 			'/' | '"' => format!("\\{c}").into(),
 			'{' | '}' => "".into(),
@@ -1104,6 +1047,33 @@ pub fn text_to_typst(text: &str) -> Result<String, ScannerError> {
 /// a, b;
 /// c, d
 /// ```
+fn environment(env: &str, body: String) -> Result<String, ScannerError> {
+	let cases = |body: &str| -> Result<String, ScannerError> {
+		Ok(body
+			.split("\\\\")
+			.map(|s| latex_to_typst(s.into()))
+			.collect::<Result<Vec<_>, _>>()?
+			.join(","))
+	};
+	let delim = match env.trim_end_matches('*') {
+		"align" | "aligned" | "alignat" | "alignedat" | "equation" | "gather" | "gathered" | "split" => {
+			return Ok(latex_to_typst(body.trim().into())?.into_owned());
+		}
+		"cases" | "dcases" => return Ok(format!("cases({})", cases(&body)?)),
+		"rcases" => return Ok(format!("cases(reverse: #true, {})", cases(&body)?)),
+		"smallmatrix" => return Ok(format!("inline(mat(delim: #none, {}))", matrix_to_typst(body)?)),
+		"array" | "darray" | "matrix" => "#none",
+		"pmatrix" => "\"(\"",
+		"bmatrix" => "\"[\"",
+		"Bmatrix" => "\"{\"",
+		"vmatrix" => "\"|\"",
+		"Vmatrix" => "\"||\"",
+		// unsupported (e.g. CD): pass through instead of panicking
+		_ => return Ok(format!("{env}({body})")),
+	};
+	Ok(format!("mat(delim: {delim}, {})", matrix_to_typst(body)?))
+}
+
 fn matrix_to_typst(content: String) -> Result<String, ScannerError> {
 	Ok(Regex::new(r"\\\\|\\cr")
 		.unwrap()
@@ -1134,7 +1104,7 @@ mod function_tests {
 	use super::*;
 
 	#[test]
-	fn next_word_test() {
+	fn next_word() {
 		let mut scanner = Scanner::new("\n\\frac\t\\land\\abc");
 		let mut count = 0;
 		let assert = ["frac", "land", "abc"];
@@ -1149,7 +1119,7 @@ mod function_tests {
 	}
 
 	#[test]
-	fn next_param_test() {
+	fn next_param() {
 		let mut scanner = Scanner::new("\n\t\\land\\%=3aa\\\\");
 		let mut count = 0;
 		let assert = ["\\land", "\\%", "=", "3", "a", "a", "\\\\"];
@@ -1161,7 +1131,18 @@ mod function_tests {
 	}
 
 	#[test]
-	fn color_test() {
+	fn until_matching() {
+		let mut scanner = Scanner::new(r"a(b)c)rest");
+		assert_eq!(scanner.until_matching("(", ")"), "a(b)c");
+		assert_eq!(scanner.collect::<String>(), "rest");
+
+		let mut scanner = Scanner::new(r"x\begin{a}y\end{a}z\end{a}rest");
+		assert_eq!(scanner.until_end("a"), r"x\begin{a}y\end{a}z");
+		assert_eq!(scanner.collect::<String>(), "rest");
+	}
+
+	#[test]
+	fn color() {
 		assert_eq!(color_to_typst("#00ff00"), "rgb(\"#00ff00\")");
 		// println!("{}", color_to_typst("#00ff00".to_string()));
 		assert_eq!(color_to_typst("red"), "red");
@@ -1169,58 +1150,98 @@ mod function_tests {
 	}
 
 	#[test]
-	fn matrix_test1() {
+	fn matrix1() {
 		assert_eq!(matrix_to_typst("a& b\\\\\nc& d".to_string()).unwrap(), "a, b;\nc, d")
 	}
 
 	#[test]
-	fn matrix_test2() {
+	fn matrix2() {
 		assert_eq!(matrix_to_typst("a& b\\cr\nc& d".to_string()).unwrap(), "a, b;\nc, d")
 	}
 }
+
 #[cfg(test)]
 mod tests {
 	use super::*;
 
 	#[test]
-	fn test_parse_typ() {
+	fn parse_typ() {
 		assert_eq!(
-			latex_to_typst("\\bcancel{N = N_oe^{ln2(t/t_2)}}".into()).unwrap(),
-			"cancel(inverted: #true, N = N_o e^(l n 2(t\\/t_2)))"
+			latex_to_typst(r#"\bcancel{N = N_oe^{ln2(t/t_2)}}"#.into()).unwrap(),
+			r#"cancel(inverted: #true, N = N_o e^(l n 2(t\/t_2)))"#
 		);
 		assert_eq!(latex_to_typst("hello".into()).unwrap(), "h e l l o");
 		assert_eq!(
-			latex_to_typst("\\binom {asdf}  {aas}".into()).unwrap(),
+			latex_to_typst(r#"\binom {asdf}  {aas}"#.into()).unwrap(),
 			"binom(a s d f, a a s)"
 		);
 		assert_eq!(
-			latex_to_typst("\\overbrace{x+⋯+x}^{n\\text{ times$\\int$}}".into()).unwrap(),
+			latex_to_typst(r#"\overbrace{x+⋯+x}^{n\text{ times$\int$}}"#.into()).unwrap(),
 			"overbrace(x+⋯+x, n#[ times$integral$])"
 		);
-		assert_eq!(latex_to_typst("\\dot\\sum _ 0 ^n".into()).unwrap(), "dot(sum_0^n)");
+		assert_eq!(latex_to_typst(r"\dot\sum _ 0 ^n".into()).unwrap(), "dot(sum_0^n)");
 		assert_eq!(
-			latex_to_typst("\\frac54 = 1\\tfrac   {1}   {4}\\\\".into()).unwrap(),
-			"frac(5, 4) = 1inline(frac(1, 4))\\"
+			latex_to_typst(r#"\frac54 = 1\tfrac   {1}   {4}\\"#.into()).unwrap(),
+			r#"frac(5, 4) = 1inline(frac(1, 4))\"#
 		);
 		assert_eq!(
-			latex_to_typst("h\\raisebox{2pt}{$\\psi ighe$}r".into()).unwrap(),
+			latex_to_typst(r"h\raisebox{2pt}{$\psi ighe$}r".into()).unwrap(),
 			"h#text(baseline: -2pt)[$psi i g h e$]r"
 		);
 		assert_eq!(
-			latex_to_typst("\\left(\\frac{3}{2}\\middle| B\\right)".into()).unwrap(),
+			latex_to_typst(r#"\left(\frac{3}{2}\middle| B\right)"#.into()).unwrap(),
 			"lr((frac(3, 2)mid(|) B))"
-		)
+		);
+	}
+
+	#[test]
+	fn regressions() {
+		for (input, expected) in [
+			(r"x_\alpha", "x_alpha"),
+			(r"x_ {ab}", "x_(a b)"),
+			("% note\nx", "// note\nx"),
+			(r"\left( a \rightarrow b \right)", "lr(( a -> b ))"),
+			(r"\left\langle x \right.", "lr(chevron.l x )"),
+			(
+				r#"\begin{align}
+a &= b \\
+c &= d
+\end{align}"#,
+				"a &= b \\\nc &= d",
+			),
+		] {
+			assert_eq!(latex_to_typst(input.into()).unwrap(), expected, "input: {input}");
+		}
 	}
 
 	#[test]
 	fn matrix() {
 		assert_eq!(
-			latex_to_typst("\\begin{array}{cc}\na& b\\\\\nc& d\n\\end{array}".into()).unwrap(),
+			latex_to_typst(
+				r#"\begin{array}{cc}
+a& b\\
+c& d
+\end{array}"#
+					.into()
+			)
+			.unwrap(),
 			"mat(delim: #none, \na, b;\nc, d\n)"
 		);
 		assert_eq!(
-			latex_to_typst("\\begin{matrix}\na& b\\\\\nc& d\n\\end{matrix}".into()).unwrap(),
+			latex_to_typst(
+				r#"\begin{matrix}
+a& b\\
+c& d
+\end{matrix}"#
+					.into()
+			)
+			.unwrap(),
 			"mat(delim: #none, \na, b;\nc, d\n)"
 		);
+	}
+
+	#[test]
+	fn print() {
+		println!("{}", latex_to_typst(r"x_\alpha, e^\pi".into()).unwrap())
 	}
 }
