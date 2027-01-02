@@ -79,6 +79,53 @@ fn code_parse(code: &str, count: i64) -> String {
 	)
 }
 
+// SageMath includes a framed text representation alongside its HTML table.
+// Only convert complete grids; keep other output in the normal result block.
+fn framed_table(text: &str) -> Option<String> {
+	let mut lines = text.lines();
+	let border = lines.next()?;
+	let widths: Vec<_> = border
+		.strip_prefix('+')?
+		.strip_suffix('+')?
+		.split('+')
+		.map(str::len)
+		.collect();
+	if widths.iter().any(|&width| width < 2) || !border.bytes().all(|c| matches!(c, b'+' | b'-')) {
+		return None;
+	}
+
+	let mut table = format!("#table(\n  columns: {},\n", widths.len());
+	let mut rows = 0;
+	while let Some(line) = lines.next() {
+		let cells: Vec<_> = line.strip_prefix('|')?.strip_suffix('|')?.split('|').collect();
+		if cells.len() != widths.len()
+			|| cells
+				.iter()
+				.zip(&widths)
+				.any(|(cell, &width)| cell.chars().count() != width)
+		{
+			return None;
+		}
+		let values = cells
+			.iter()
+			.map(|cell| format!("\"{}\"", typ::escape_string(cell.trim())))
+			.join(", ");
+		let separator = lines.next()?;
+		if separator == border {
+			table += &format!("  {values},\n");
+		} else if rows == 0 && separator == border.replace('-', "=") {
+			table += &format!("  table.header({values}),\n");
+		} else {
+			return None;
+		}
+		rows += 1;
+	}
+	if rows < 2 {
+		return None;
+	}
+	Some(table + ")\n")
+}
+
 fn code_output_parse(outputs: &Value) -> String {
 	let img_path = IMG_PATH.get().unwrap();
 
@@ -113,11 +160,13 @@ fn code_output_parse(outputs: &Value) -> String {
 						let mut file = File::create(&file_path).unwrap();
 						file.write_all(&STANDARD.decode(img).unwrap()).unwrap();
 						format!("#image(\"./{}\")\n", typ::path(&file_path))
-					} else if let Some(text) = data["text/plain"].as_array() {
-						format!(
-							"#result-block(\"{}\")\n",
-							typ::escape_string(&text.iter().map(|v| v.as_str().unwrap()).join("")),
-						)
+					} else if let Some(text) = data["text/plain"]
+						.as_array()
+						.map(|parts| parts.iter().map(|v| v.as_str().unwrap()).join(""))
+						.or_else(|| data["text/plain"].as_str().map(str::to_owned))
+					{
+						framed_table(&text)
+							.unwrap_or_else(|| format!("#result-block(\"{}\")\n", typ::escape_string(&text)))
 					} else if let Some(text) = data["text/latex"].as_array() {
 						katex::text_to_typst(&text.iter().map(|v| v.as_str().unwrap()).join("").replace("$$", "$"))
 							.unwrap()
@@ -140,4 +189,69 @@ fn code_output_parse(outputs: &Value) -> String {
 			}
 		})
 		.join("")
+}
+
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use serde_json::json;
+
+	fn render(kind: &str, text: Value) -> String {
+		IMG_PATH.get_or_init(|| "img".into());
+		code_output_parse(&json!([{
+			"output_type": kind,
+			"data": { "text/plain": text, "text/html": ["<table>...</table>"] }
+		}]))
+	}
+
+	#[test]
+	fn sage_table_uses_header_and_rows() {
+		let result = render(
+			"execute_result",
+			json!([
+				"+---------+-----+---------------+\n",
+				"| Name    | Age | City          |\n",
+				"+=========+=====+===============+\n",
+				"| Alice   | 25  | New York      |\n",
+				"+---------+-----+---------------+\n",
+				"| Bob     | 30  | San Francisco |\n",
+				"+---------+-----+---------------+"
+			]),
+		);
+		assert_eq!(
+			result,
+			concat!(
+				"#table(\n  columns: 3,\n",
+				"  table.header(\"Name\", \"Age\", \"City\"),\n",
+				"  \"Alice\", \"25\", \"New York\",\n",
+				"  \"Bob\", \"30\", \"San Francisco\",\n)\n"
+			)
+		);
+	}
+
+	#[test]
+	fn table_cells_are_literal_strings() {
+		let result = render(
+			"display_data",
+			json!("+-----+---+\n| #x  |   |\n+-----+---+\n| a\"b | \\ |\n+-----+---+\n"),
+		);
+		assert_eq!(
+			result,
+			"#table(\n  columns: 2,\n  \"#x\", \"\",\n  \"a\\\"b\", \"\\\\\",\n)\n"
+		);
+	}
+
+	#[test]
+	fn ordinary_text_and_incomplete_grids_stay_plain() {
+		for text in [
+			"ordinary text",
+			"+---+---+\n| a | b |",
+			"+---+---+\n| a |\n+---+---+",
+			"+---+\n| a |\n+---+\nextra",
+			"+---+\n| a |\n+---+",
+		] {
+			let result = render("execute_result", json!([text]));
+			assert_eq!(result, format!("#result-block(\"{text}\")\n"));
+		}
+	}
 }
