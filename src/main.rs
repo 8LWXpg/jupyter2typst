@@ -1,3 +1,23 @@
+macro_rules! warn {
+	($($arg:tt)*) => { eprintln!("warning: {}", format_args!($($arg)*)) };
+}
+
+macro_rules! info {
+	($($arg:tt)*) => { println!("info: {}", format_args!($($arg)*)) };
+}
+
+#[allow(unused_macros)]
+#[cfg(debug_assertions)]
+macro_rules! debug {
+	($($arg:tt)*) => { println!("debug: {}", format_args!($($arg)*)) };
+}
+
+#[allow(unused_macros)]
+#[cfg(not(debug_assertions))]
+macro_rules! debug {
+	($($arg:tt)*) => {};
+}
+
 mod body;
 mod katex;
 mod math;

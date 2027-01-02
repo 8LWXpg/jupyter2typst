@@ -209,7 +209,7 @@ impl Renderer {
 			}
 			Node::ThematicBreak(_) => "#line(length: 100%)".into(),
 			other => {
-				eprintln!("warning: unhandled markdown block node: {other:?}");
+				warn!("unhandled markdown block node: {other:?}");
 				match other.children() {
 					Some(children) => self.blocks(children, "\n\n"),
 					None => String::new(),
@@ -310,7 +310,7 @@ impl Renderer {
 			Node::ImageReference(node) => match self.definitions.get(&node.identifier) {
 				Some(url) => self.image(url),
 				None => {
-					eprintln!("warning: unresolved image reference: {}", node.identifier);
+					warn!("unresolved image reference: {}", node.identifier);
 					typ::escape_content(&node.alt)
 				}
 			},
@@ -329,7 +329,7 @@ impl Renderer {
 			Node::LinkReference(node) => match self.definitions.get(&node.identifier) {
 				Some(url) => self.link(url, &node.children, bare_ok),
 				None => {
-					eprintln!("warning: unresolved link reference: {}", node.identifier);
+					warn!("unresolved link reference: {}", node.identifier);
 					self.nested(&node.children, in_link)
 				}
 			},
@@ -340,7 +340,7 @@ impl Renderer {
 			Node::TableCell(node) => format!("[{}]", self.nested(&node.children, in_link)),
 			Node::Text(node) => typ::escape_content_inner(&node.value, prev, next, at_line_start),
 			other => {
-				eprintln!("warning: unhandled markdown inline node: {other:?}");
+				warn!("unhandled markdown inline node: {other:?}");
 				match other.children() {
 					Some(children) => self.nested(children, in_link),
 					None => String::new(),
@@ -368,7 +368,7 @@ impl Renderer {
 	fn image(&self, url: &str) -> String {
 		let path = if let Some(name) = url.strip_prefix("attachment:") {
 			let Some(path) = self.attachments.get(name) else {
-				eprintln!("warning: missing attachment: {name}");
+				warn!("missing attachment: {name}");
 				return String::new();
 			};
 			path.clone()
@@ -397,7 +397,7 @@ pub fn sha1(s: &str) -> String {
 
 /// Download an image into the image directory and return its Typst path.
 fn download_image(url: Url) -> Option<String> {
-	println!("Downloading image from {url}");
+	info!("downloading image from {url}");
 	let mut response = match ureq::get(url.as_str())
 		.config()
 		.http_status_as_error(false)
@@ -406,7 +406,7 @@ fn download_image(url: Url) -> Option<String> {
 	{
 		Ok(r) => r,
 		Err(e) => {
-			eprintln!("warning: download image at {url} failed: {e}");
+			warn!("failed to download image {url}: {e}");
 			return None;
 		}
 	};
@@ -414,7 +414,7 @@ fn download_image(url: Url) -> Option<String> {
 	let img_bytes = match response.body_mut().read_to_vec() {
 		Ok(bytes) => bytes,
 		Err(e) => {
-			eprintln!("warning: download image at {url} failed: {e}");
+			warn!("failed to download image {url}: {e}");
 			return None;
 		}
 	};
@@ -428,7 +428,7 @@ fn download_image(url: Url) -> Option<String> {
 		Some("image/gif") => "gif",
 		Some("image/svg+xml") => "svg",
 		Some(c) => {
-			eprintln!("warning: unsupported image format: {c}");
+			warn!("unsupported image format: {c}");
 			return None;
 		}
 		None => {
@@ -438,11 +438,11 @@ fn download_image(url: Url) -> Option<String> {
 				Ok(image::ImageFormat::Jpeg) => "jpg",
 				Ok(image::ImageFormat::Gif) => "gif",
 				Ok(format) => {
-					eprintln!("warning: unsupported image format: {format:?}");
+					warn!("unsupported image format: {format:?}");
 					return None;
 				}
 				Err(e) => {
-					eprintln!("warning: {e}");
+					warn!("{e}");
 					return None;
 				}
 			}
@@ -455,7 +455,7 @@ fn download_image(url: Url) -> Option<String> {
 		.join(format!("{}.{content_type}", sha1(url.as_str())));
 	let mut file = File::create(&path).unwrap();
 	file.write_all(&img_bytes).unwrap();
-	println!("Downloaded image to {}", path.display());
+	info!("downloaded image to {}", path.display());
 	Some(typ::path(&path))
 }
 
